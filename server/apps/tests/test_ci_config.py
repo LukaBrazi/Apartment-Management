@@ -51,3 +51,12 @@ class TestReleaseGates:
 
         assert "setupListeners" not in store
         assert "setupListeners(store.dispatch)" in provider
+
+    def test_frontend_host_builds_on_the_tested_node(self):
+        """nixpacks picks Node from ``engines``; CI builds on 20."""
+        import json
+
+        package = json.loads(self._read("client", "package.json"))
+
+        assert package["engines"]["node"] == "20.x"
+        assert 'node-version: "20"' in self._read(".github", "workflows", "ci.yml")

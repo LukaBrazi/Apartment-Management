@@ -19,24 +19,17 @@ merges. Once we triage the first batch of findings, the goal is:
 
 ## Triage status
 
-The first run of `security-scan` against `main` has not yet been
-processed. After it runs, copy the output into the sections below.
+Last triage: 2026-12-21, after the move to Django 5.2 and Next.js 15.5.
 
-### Backend (`pip-audit -r server/requirements/production.txt`)
+### Backend (`pip-audit` on `server/requirements/production.txt`)
 
-_(empty — populate after first CI run)_
+No known vulnerabilities.
 
-| Package | Version | CVE / GHSA | Severity | Notes / Action | Owner | ETA |
-|---|---|---|---|---|---|---|
-| _none yet_ | | | | | | |
-
-### Frontend (`npm audit --audit-level=high --omit=dev`)
-
-_(empty — populate after first CI run)_
+### Frontend (`npm audit --omit=dev`)
 
 | Package | Version | Advisory | Severity | Notes / Action | Owner | ETA |
 |---|---|---|---|---|---|---|
-| _none yet_ | | | | | | |
+| zod | see `client/package-lock.json` | see `npm audit` | low impact here | `accepted`: validates forms in the user's own browser only; the API validates again | Dmytro | next dependency batch |
 
 ## Entry template
 

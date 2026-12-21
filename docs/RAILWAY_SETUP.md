@@ -1,5 +1,7 @@
 # Railway Setup — ApartmentOS
 
+> Вмикаєш прод після паузи або викочуєш велику гілку? Іди по [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).
+
 > Покрокова інструкція як налаштувати/виправити Railway-деплой ApartmentOS.
 > Якщо щось пішло не так — спочатку шукай свою помилку в розділі **Troubleshooting** у кінці.
 
@@ -39,7 +41,7 @@ Healthcheck failed!
 ### Крок 1 — Створи проект і додай PostgreSQL + Redis
 
 1. Railway dashboard → **New Project** → **Deploy from GitHub repo** → обери цей репо
-2. Після першого деплою → **+ New** → **Database** → **PostgreSQL** → Add
+2. Після першого деплою → **+ New** → **Database** → **PostgreSQL** → Add (потрібен PostgreSQL 14+, цього вимагає Django 5.2)
 3. **+ New** → **Database** → **Redis** → Add
 4. Railway автоматично створить env vars `DATABASE_URL` і `REDIS_URL` у твоєму web-сервісі. Перевір це в `Settings → Variables`.
 
