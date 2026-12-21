@@ -194,7 +194,7 @@ class OrganizationViewSet(viewsets.ModelViewSet):
     def members(self, request, pk=None):
         """Управління членами організації.
 
-        GET: Отримати список членів.
+        GET: Отримати список членів (потребує ролі ADMIN або вище).
         POST: Додати нового члена (потребує ролі ADMIN або вище).
 
         Args:
@@ -217,6 +217,12 @@ class OrganizationViewSet(viewsets.ModelViewSet):
             raise PermissionDenied("You are not a member of this organization.")
 
         if request.method == "GET":
+            # The list contains e-mails, so ordinary members do not get it.
+            if not OrgPermissionMixin.is_admin_of(request.user, org):
+                raise PermissionDenied(
+                    "You do not have permission to view members."
+                )
+
             # Отримати членів
             members = org.memberships.filter(is_active=True).select_related("user")
             serializer = OrganizationMembershipSerializer(members, many=True)

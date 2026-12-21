@@ -255,3 +255,26 @@ def test_adding_existing_member_says_so(org_with_members, admin_user, resident_u
 
     assert resp.status_code == 400
     assert "already a member of this organization" in str(resp.json())
+
+
+class TestMemberListPrivacy:
+    def _members(self, user, org):
+        return client_for(user).get(f"{ORGS}{org.pk}/members/")
+
+    @pytest.mark.parametrize("role", ["resident_user", "staff_user"])
+    def test_ordinary_members_cannot_list_emails(self, request, org_with_members, role):
+        resp = self._members(request.getfixturevalue(role), org_with_members)
+
+        assert resp.status_code == 403
+
+    def test_admin_can_list_members(self, org_with_members, admin_user):
+        assert self._members(admin_user, org_with_members).status_code == 200
+
+    def test_deactivated_admin_has_no_access(self, org_with_members, admin_user):
+        OrganizationMembership.objects.filter(user=admin_user).update(is_active=False)
+        client = client_for(admin_user)
+        url = f"{ORGS}{org_with_members.pk}/"
+
+        assert client.get(f"{url}members/").status_code in (403, 404)
+        assert client.post(f"{url}members/", {}, format="json").status_code in (403, 404)
+        assert client.patch(url, {"name": "x"}, format="json").status_code in (403, 404)
