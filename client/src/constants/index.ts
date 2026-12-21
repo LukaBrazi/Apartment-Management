@@ -16,6 +16,16 @@ export const statusOptions: OptionType[] = [
 	{ value: "rejected", label: "Відхилено" },
 ];
 
+// Mirrors ALLOWED_TRANSITIONS in server/apps/issues/models.py: the API rejects
+// any other step with 400. Dispatchers may set any status in the admin panel.
+export const nextIssueStatuses: Record<string, string[]> = {
+	reported: ["accepted", "rejected"],
+	accepted: ["in_progress", "rejected"],
+	in_progress: ["done", "rejected"],
+	done: [],
+	rejected: [],
+};
+
 export const priorityOptions: OptionType[] = [
 	{ value: "low", label: "Низький" },
 	{ value: "medium", label: "Середній" },

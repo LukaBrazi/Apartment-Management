@@ -1,5 +1,8 @@
 "use client";
-import { useUpdateIssueMutation } from "@/lib/redux/features/issues/issueApiSlice";
+import {
+	useGetSingleIssueQuery,
+	useUpdateIssueMutation,
+} from "@/lib/redux/features/issues/issueApiSlice";
 import React from "react";
 import { TIssueUpdateSchema } from "@/lib/validationSchemas";
 import { extractErrorMessage } from "@/utils";
@@ -8,7 +11,7 @@ import { useRouter } from "next/navigation";
 import { Controller, useForm } from "react-hook-form";
 import Select from "react-select";
 import { toast } from "react-toastify";
-import { statusOptions } from "@/constants";
+import { nextIssueStatuses, statusOptions } from "@/constants";
 import customStyles from "../selectStyles";
 import { Button } from "@/components/ui/button";
 import Spinner from "@/components/shared/Spinner";
@@ -27,7 +30,18 @@ interface UpdateParamsProps {
 export default function UpdateIssueForm({ params }: UpdateParamsProps) {
 	const issueId = params.id;
 	const [updateIssue, { isLoading }] = useUpdateIssueMutation();
+	const { data: issueData, isLoading: isIssueLoading } =
+		useGetSingleIssueQuery(issueId);
 	const router = useRouter();
+
+	// Until the issue is loaded (or if that fails) offer everything: the API
+	// has the final say anyway.
+	const currentStatus = issueData?.issue.status;
+	const allowed = currentStatus ? nextIssueStatuses[currentStatus] : undefined;
+	const options = allowed
+		? statusOptions.filter((option) => allowed.includes(option.value))
+		: statusOptions;
+	const isFinal = allowed?.length === 0;
 
 	const {
 		handleSubmit,
@@ -75,7 +89,8 @@ export default function UpdateIssueForm({ params }: UpdateParamsProps) {
 								render={({ field: { onChange, onBlur, value } }) => (
 									<Select
 										className="mt-1 w-full"
-										options={statusOptions}
+										options={options}
+										isDisabled={isIssueLoading || isFinal}
 										value={statusOptions.find(
 											(option) => option.value === value,
 										)}
@@ -89,6 +104,11 @@ export default function UpdateIssueForm({ params }: UpdateParamsProps) {
 							/>
 						</ClientOnly>
 					</div>
+					{isFinal && (
+						<p className="mt-2 text-sm dark:text-babyPowder">
+							Заявку закрито, статус уже не змінити.
+						</p>
+					)}
 					{errors.status && (
 						<p className="mt-2 text-sm text-red-500">{errors.status.message}</p>
 					)}
@@ -97,7 +117,7 @@ export default function UpdateIssueForm({ params }: UpdateParamsProps) {
 				<Button
 					type="submit"
 					className="h4-semibold bg-eerieBlack dark:bg-pumpkin mt-2 w-full text-white"
-					disabled={isLoading}
+					disabled={isLoading || isIssueLoading || isFinal}
 				>
 					{isLoading ? <Spinner size="sm" /> : "Оновити статус"}
 				</Button>
