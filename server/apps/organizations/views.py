@@ -309,9 +309,27 @@ class OrganizationMembershipViewSet(viewsets.ModelViewSet):
         admin_orgs = Organization.objects.filter(
             memberships__user=self.request.user,
             memberships__role__in=["super_admin", "director", "admin"],
+            memberships__is_active=True,
         )
 
         return OrganizationMembership.objects.filter(organization__in=admin_orgs)
+
+    def perform_update(self, serializer):
+        """Керувати можна лише учасниками й ролями, нижчими за власну."""
+        user = self.request.user
+        if not user.is_superuser:
+            target = serializer.instance
+            actor = OrgPermissionMixin.get_membership(user, target.organization)
+            new_role = serializer.validated_data.get("role", target.role)
+            if not (
+                actor
+                and actor.can_manage_role(target.role)
+                and actor.can_manage_role(new_role)
+            ):
+                raise PermissionDenied(
+                    "You do not have permission to change this membership."
+                )
+        serializer.save()
 
     def list(self, request, *args, **kwargs):
         """Отримати список членства.
@@ -368,7 +386,10 @@ class OrganizationMembershipViewSet(viewsets.ModelViewSet):
             actor_membership = OrganizationMembership.objects.filter(
                 user=request.user, organization=org
             ).first()
-            if not actor_membership or not actor_membership.is_admin_or_above():
+            is_self = membership.user_id == request.user.pk
+            if not actor_membership or not (
+                is_self or actor_membership.can_manage_role(membership.role)
+            ):
                 raise PermissionDenied(
                     "You do not have permission to remove members."
                 )

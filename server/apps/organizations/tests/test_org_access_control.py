@@ -77,3 +77,77 @@ class TestOrganizationWrite:
         assert client_for(director_user).delete(url).status_code == 403
         assert Organization.objects.filter(pk=org_with_members.pk).exists()
         assert client_for(superadmin).delete(url).status_code == 204
+
+
+# ── Memberships ──────────────────────────────────────────────────────────────
+
+
+class TestMembershipRoles:
+    def _patch(self, actor, target, org, **body):
+        membership = membership_of(target, org)
+        return client_for(actor).patch(
+            f"{MEMBERSHIPS}{membership.pk}/", body, format="json"
+        )
+
+    def test_admin_cannot_raise_own_role(self, org_with_members, admin_user):
+        resp = self._patch(admin_user, admin_user, org_with_members, role="director")
+
+        assert resp.status_code == 403
+        assert membership_of(admin_user, org_with_members).role == OrgRole.ADMIN
+
+    def test_admin_cannot_demote_director(
+        self, org_with_members, admin_user, director_user
+    ):
+        resp = self._patch(admin_user, director_user, org_with_members, role="resident")
+
+        assert resp.status_code == 403
+        assert membership_of(director_user, org_with_members).role == OrgRole.DIRECTOR
+
+    def test_admin_cannot_promote_to_admin(
+        self, org_with_members, admin_user, resident_user
+    ):
+        resp = self._patch(admin_user, resident_user, org_with_members, role="admin")
+
+        assert resp.status_code == 403
+
+    def test_admin_can_promote_resident_to_staff(
+        self, org_with_members, admin_user, resident_user
+    ):
+        resp = self._patch(admin_user, resident_user, org_with_members, role="staff")
+
+        assert resp.status_code == 200
+        assert membership_of(resident_user, org_with_members).role == OrgRole.STAFF
+
+    def test_director_can_promote_to_admin(
+        self, org_with_members, director_user, staff_user
+    ):
+        resp = self._patch(director_user, staff_user, org_with_members, role="admin")
+
+        assert resp.status_code == 200
+
+    def test_admin_cannot_remove_director(
+        self, org_with_members, admin_user, director_user
+    ):
+        membership = membership_of(director_user, org_with_members)
+
+        resp = client_for(admin_user).delete(f"{MEMBERSHIPS}{membership.pk}/")
+
+        assert resp.status_code == 403
+        membership.refresh_from_db()
+        assert membership.is_active is True
+
+    def test_admin_can_leave_org(self, org_with_members, admin_user):
+        membership = membership_of(admin_user, org_with_members)
+
+        resp = client_for(admin_user).delete(f"{MEMBERSHIPS}{membership.pk}/")
+
+        assert resp.status_code == 204
+
+    def test_deactivated_admin_loses_access(
+        self, org_with_members, admin_user, resident_user
+    ):
+        OrganizationMembership.objects.filter(user=admin_user).update(is_active=False)
+
+        resp = self._patch(admin_user, resident_user, org_with_members, role="staff")
+
+        assert resp.status_code == 404

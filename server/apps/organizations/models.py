@@ -53,6 +53,17 @@ class OrgRole(models.TextChoices):
     RESIDENT = "resident", _("Мешканець")
 
 
+# Higher number = more authority.  An actor manages only roles strictly
+# below their own, so nobody can promote themselves or touch a superior.
+ROLE_RANK = {
+    OrgRole.RESIDENT: 0,
+    OrgRole.STAFF: 1,
+    OrgRole.ADMIN: 2,
+    OrgRole.DIRECTOR: 3,
+    OrgRole.SUPER_ADMIN: 4,
+}
+
+
 # ── Organization Model ────────────────────────────────────────────────────────
 
 class Organization(TimeStampedModel):
@@ -370,6 +381,14 @@ class OrganizationMembership(TimeStampedModel):
             OrgRole.DIRECTOR,
             OrgRole.ADMIN,
         ]
+
+    def can_manage_role(self, role: str) -> bool:
+        """Whether this member may grant ``role`` or manage its holder."""
+        return (
+            self.is_active
+            and self.is_admin_or_above()
+            and ROLE_RANK[self.role] > ROLE_RANK[role]
+        )
 
     def can_invite_users(self) -> bool:
         """Перевірити, може ли користувач запрошувати користувачів.
