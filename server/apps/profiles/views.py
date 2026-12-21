@@ -3,6 +3,7 @@ import os
 import uuid
 from typing import Dict, List
 
+from apps.common.pagination import StandardPagination
 from apps.common.renderers import GenericJSONRenderer
 from apps.profiles.models import Profile
 from apps.profiles.serializers import (
@@ -19,7 +20,6 @@ from django.db.models import QuerySet
 from django.http import Http404
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import filters, generics, permissions, status
-from rest_framework.pagination import PageNumberPagination
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -59,27 +59,6 @@ def _scope_profiles_to_user_orgs(qs: QuerySet, user) -> QuerySet:
     ).distinct()
 
 
-# StandardResultSetPagination
-class StandardResultSetPagination(PageNumberPagination):
-    """StandardResultSetPagination
-
-    StandardResultSetPagination class is used to paginate the results.
-
-    Extends:
-        PageNumberPagination
-
-    Attributes:
-        page_size (int): The number of items per page.
-        page_size_query_param (str): The query parameter for the page size.
-        max_page_size (int): The maximum number of items per page.
-    """
-
-    # Attributes
-    page_size = 10
-    page_size_query_param = "page_size"
-    max_page_size = 100
-
-
 # ProfileListAPIView Class
 class ProfileListAPIView(generics.ListAPIView):
     """ProfileListAPIView
@@ -92,7 +71,7 @@ class ProfileListAPIView(generics.ListAPIView):
     Attributes:
         serializer_class (ProfileSerializer): The profile serializer class.
         renderer_classes (tuple): The renderer classes.
-        pagination_class (StandardResultSetPagination): The pagination class.
+        pagination_class (StandardPagination): The pagination class.
         object_label (str): The object label.
         filter_backends (tuple): The filter backends.
         search_fields (tuple): The search fields.
@@ -105,7 +84,7 @@ class ProfileListAPIView(generics.ListAPIView):
     # Attributes
     serializer_class = ProfileSerializer
     renderer_classes = (GenericJSONRenderer,)
-    pagination_class = StandardResultSetPagination
+    pagination_class = StandardPagination
     object_label = "profiles"
     permission_classes = [permissions.IsAdminUser]  # GDPR: тільки staff бачить список мешканців
     filter_backends = (DjangoFilterBackend, filters.SearchFilter)
@@ -386,7 +365,7 @@ class NonTenantProfileListAPIView(generics.ListAPIView):
     Attributes:
         serializer_class (ProfileSerializer): The profile serializer class.
         renderer_classes (tuple): The renderer classes.
-        pagination_class (StandardResultSetPagination): The pagination class.
+        pagination_class (StandardPagination): The pagination class.
         object_label (str): The object label.
         filter_backends (tuple): The filter backends.
         search_fields (tuple): The search fields.
@@ -399,7 +378,7 @@ class NonTenantProfileListAPIView(generics.ListAPIView):
     # Attributes
     serializer_class = ProfileSerializer
     renderer_classes = (GenericJSONRenderer,)
-    pagination_class = StandardResultSetPagination
+    pagination_class = StandardPagination
     object_label = "non_tenant_profiles"
     permission_classes = [permissions.IsAdminUser]  # GDPR: тільки staff бачить список персоналу
     filter_backends = (DjangoFilterBackend, filters.SearchFilter)
@@ -443,7 +422,7 @@ class ProfileAdminListAPIView(generics.ListAPIView):
     Attributes:
         serializer_class (ProfileSerializer): The profile serializer class.
         renderer_classes (tuple): The renderer classes.
-        pagination_class (StandardResultSetPagination): The pagination class.
+        pagination_class (StandardPagination): The pagination class.
         object_label (str): The object label.
         permission_classes (list): The list of permission classes.
         filter_backends (tuple): The filter backends.
@@ -457,7 +436,7 @@ class ProfileAdminListAPIView(generics.ListAPIView):
     # Attributes
     serializer_class = ProfileSerializer
     renderer_classes = (GenericJSONRenderer,)
-    pagination_class = StandardResultSetPagination
+    pagination_class = StandardPagination
     object_label = "profiles"
     permission_classes = [permissions.IsAdminUser]
     filter_backends = (DjangoFilterBackend, filters.SearchFilter)

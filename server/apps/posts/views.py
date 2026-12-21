@@ -2,6 +2,7 @@
 import logging
 from typing import Dict
 
+from apps.common.pagination import StandardPagination
 from apps.common.models import ContentView
 from apps.common.renderers import GenericJSONRenderer
 from apps.posts.filters import PostFilter
@@ -23,7 +24,6 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import generics, permissions, status
 from rest_framework.exceptions import PermissionDenied
-from rest_framework.pagination import PageNumberPagination
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -56,24 +56,6 @@ def _scope_posts_to_user_orgs(qs: "QuerySet", user) -> "QuerySet":
     return qs.filter(organization__in=get_user_organizations(user))
 
 
-# StandardResultsSetPagination class
-class StandardResultsSetPagination(PageNumberPagination):
-    """StandardResultsSetPagination class for paginating results.
-
-    This class extends PageNumberPagination to provide custom pagination settings.
-
-    Attributes:
-        page_size (int): The number of items to include on a page.
-        page_size_query_param (str): The name of the 'page size' query parameter.
-        max_page_size (int): The maximum number of items that can be requested per page.
-    """
-
-    # Attributes
-    page_size = 10
-    page_size_query_param = "page_size"
-    max_page_size = 100
-
-
 # PostListAPIView class
 class PostListAPIView(generics.ListAPIView):
     """API view to list all posts.
@@ -83,7 +65,7 @@ class PostListAPIView(generics.ListAPIView):
     Attributes:
         serializer_class (PostSerializer): The serializer class for the Post model.
         filterset_class (PostFilter): The filter class for the Post model.
-        pagination_class (StandardResultsSetPagination): The pagination class to use.
+        pagination_class (StandardPagination): The pagination class to use.
         permission_classes (tuple): The permission classes required to access this view.
         renderer_classes (tuple): The renderer classes for the API response.
         object_label (str): A label for the object type being returned.
@@ -95,7 +77,7 @@ class PostListAPIView(generics.ListAPIView):
     # Attributes
     serializer_class = PostSerializer
     filterset_class = PostFilter
-    pagination_class = StandardResultsSetPagination
+    pagination_class = StandardPagination
     permission_classes = (permissions.IsAuthenticated,)
     renderer_classes = (GenericJSONRenderer,)
     object_label = "posts"
