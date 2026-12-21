@@ -37,7 +37,7 @@ jobs:
       - name: Run tests
         env:
           DJANGO_SETTINGS_MODULE: config.settings.test
-        run: python -m pytest apps/tests/ -v --tb=short
+        run: python -m pytest apps/ -v --tb=short
 
   # ── 2. Dependency security scan (PR-8) ─────────────────────────────────────
   # Why ``continue-on-error: true``: pip-audit / npm audit will turn up
