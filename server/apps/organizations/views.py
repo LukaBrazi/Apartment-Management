@@ -11,8 +11,10 @@ from apps.common.renderers import GenericJSONRenderer
 from apps.organizations.features import Feature
 from apps.organizations.models import Organization, OrganizationMembership
 from apps.organizations.permissions import IsAdminOrAbove, IsDirectorOrAbove
+from apps.organizations.roles import OrgPermissionMixin
 from apps.organizations.serializers import (
     AddMemberSerializer,
+    OrganizationAdminUpdateSerializer,
     OrganizationCreateSerializer,
     OrganizationDetailSerializer,
     OrganizationMembershipSerializer,
@@ -83,7 +85,22 @@ class OrganizationViewSet(viewsets.ModelViewSet):
             return OrganizationCreateSerializer
         elif self.action == "retrieve":
             return OrganizationDetailSerializer
+        elif (
+            self.action in ("update", "partial_update")
+            and not self.request.user.is_superuser
+        ):
+            return OrganizationAdminUpdateSerializer
         return OrganizationSerializer
+
+    def perform_update(self, serializer):
+        """Змінювати організацію може її адміністратор або суперюзер."""
+        if not OrgPermissionMixin.is_admin_of(
+            self.request.user, serializer.instance
+        ):
+            raise PermissionDenied(
+                "You do not have permission to update this organization."
+            )
+        serializer.save()
 
     def create(self, request, *args, **kwargs):
         """Створити організацію.
@@ -153,7 +170,8 @@ class OrganizationViewSet(viewsets.ModelViewSet):
     def destroy(self, request, *args, **kwargs):
         """Видалити організацію.
 
-        Дозволено тільки адміністраторам організації та суперадміністраторам.
+        Тільки суперадміністратор: видалення каскадно зносить будинки,
+        квартири та членства.  Щоб вимкнути ЖК, є ``is_active=False``.
 
         Args:
             request: HTTP request.
@@ -162,19 +180,12 @@ class OrganizationViewSet(viewsets.ModelViewSet):
             Response: Відповідь про видалення.
 
         Raises:
-            PermissionDenied: Якщо користувач не має доступу.
+            PermissionDenied: Якщо користувач не суперадміністратор.
         """
         org = self.get_object()
 
-        # Перевірити доступ
         if not request.user.is_superuser:
-            membership = OrganizationMembership.objects.filter(
-                user=request.user, organization=org
-            ).first()
-            if not membership or not membership.is_admin_or_above():
-                raise PermissionDenied(
-                    "You do not have permission to delete this organization."
-                )
+            raise PermissionDenied("Only superusers can delete organizations.")
 
         logger.info(f"Organization '{org.name}' deleted by {request.user.full_name}")
         return super().destroy(request, *args, **kwargs)

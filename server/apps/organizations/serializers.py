@@ -43,6 +43,17 @@ class OrganizationSerializer(serializers.ModelSerializer):
         ]
 
 
+class OrganizationAdminUpdateSerializer(OrganizationSerializer):
+    """What an organisation's own admin may change.
+
+    Activation, slug (subdomain) and feature flags are platform-level
+    decisions and stay with the superuser.
+    """
+
+    class Meta(OrganizationSerializer.Meta):
+        read_only_fields = ["slug", "type", "is_active", "features"]
+
+
 class OrganizationDetailSerializer(serializers.ModelSerializer):
     """OrganizationDetailSerializer
 
