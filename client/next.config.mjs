@@ -60,10 +60,10 @@ const securityHeaders = [
 ];
 
 const nextConfig = {
-	// Turns `/_next/image` off (404). Next 14 has an unauthenticated RCE there
-	// (GHSA-2xp9-vwfh-vxw4, GHSA-2464-fhr4-w9xw) with no fix for 14.x.
-	// `next/image` keeps working and loads the original files. Remove only
-	// after upgrading to a patched major version.
+	// Keeps `/_next/image` off (404): it had unauthenticated RCEs
+	// (GHSA-2xp9-vwfh-vxw4, GHSA-2464-fhr4-w9xw). `next/image` still works and
+	// loads the original files. Patched since 15.5.x, so turning it back on is
+	// a choice: do it only if image weight becomes a problem.
 	images: { unoptimized: true },
 	async headers() {
 		return [{ source: "/(.*)", headers: securityHeaders }];

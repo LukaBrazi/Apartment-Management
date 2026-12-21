@@ -7,15 +7,15 @@ export const metadata: Metadata = {
 };
 
 interface ParamsProps {
-	params: {
+	params: Promise<{
 		slug: string;
-	};
+	}>;
 }
 
-export default function PostDetailPage({ params }: ParamsProps) {
+export default async function PostDetailPage({ params }: ParamsProps) {
 	return (
 		<>
-			<PostDetails params={params} />
+			<PostDetails params={await params} />
 		</>
 	);
 }

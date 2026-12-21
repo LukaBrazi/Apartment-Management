@@ -17,6 +17,7 @@ detect "someone removed the entire block".
 """
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -123,14 +124,23 @@ class TestSecurityHeadersConfig:
 
 
 def test_next_image_optimizer_is_disabled():
-    """Next 14 has an unauthenticated RCE in ``/_next/image`` (AVIF / SVG).
+    """``/_next/image`` had unauthenticated RCEs (AVIF / SVG).
 
-    GHSA-2xp9-vwfh-vxw4 and GHSA-2464-fhr4-w9xw have no fix for 14.x.  With
-    ``unoptimized`` the endpoint answers 404.  Remove only after moving to
-    a patched major version.
+    GHSA-2xp9-vwfh-vxw4, GHSA-2464-fhr4-w9xw.  With ``unoptimized`` the
+    endpoint answers 404, so the app does not depend on the next such patch.
     """
     config = (
         Path(__file__).resolve().parents[4] / "client" / "next.config.mjs"
     ).read_text(encoding="utf-8")
 
     assert re.search(r"images:\s*\{[^}]*\bunoptimized:\s*true", config)
+
+
+def test_next_is_on_a_patched_line():
+    """14.x no longer gets security fixes, including a critical one."""
+    package = json.loads(
+        (REPO_ROOT / "client" / "package.json").read_text(encoding="utf-8")
+    )
+    version = tuple(int(n) for n in package["dependencies"]["next"].split("."))
+
+    assert version >= (15, 5, 31)

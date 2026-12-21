@@ -8,15 +8,15 @@ export const metadata: Metadata = {
 };
 
 interface ParamsProps {
-	params: {
+	params: Promise<{
 		id: string;
-	};
+	}>;
 }
 
-export default function IssueDetailPage({ params }: ParamsProps) {
+export default async function IssueDetailPage({ params }: ParamsProps) {
 	return (
 		<div>
-			<IssueDetails params={params} />
+			<IssueDetails params={await params} />
 		</div>
 	);
 }
