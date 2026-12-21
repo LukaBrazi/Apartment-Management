@@ -1,7 +1,6 @@
 """Every address the frontend calls must exist in the backend URL conf.
 
-The post feed asked for ``/posts/`` while the route is ``/posts/all/``, so it
-got a 404 on every visit and nobody noticed.
+``getAllPosts`` asked for ``/posts/`` while the route is ``/posts/all/``.
 """
 import re
 from pathlib import Path
@@ -51,3 +50,18 @@ def test_paths_are_found():
 @pytest.mark.parametrize("source,path", frontend_paths())
 def test_backend_has_the_route(source, path):
     assert exists(path), f"{source} calls {path}, but no such route exists"
+
+
+def test_queries_are_not_sent_with_an_empty_argument():
+    """``useGetXQuery(slug || "")`` requests ``/posts//`` while data loads."""
+    source_dir = FEATURES.parents[2]
+    offenders = [
+        path.name
+        for path in source_dir.rglob("*.tsx")
+        if re.search(
+            r"""use\w+Query\([^()]*\|\|\s*(""|'')\s*\)""",
+            path.read_text(encoding="utf-8"),
+        )
+    ]
+
+    assert offenders == []

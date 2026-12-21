@@ -12,7 +12,7 @@ interface PostBodyProps {
 
 export default function PostBody({ body, slug }: PostBodyProps) {
 	const { data: currentUser } = useGetUserProfileQuery();
-	const { data } = useGetSinglePostQuery(slug || "");
+	const { data } = useGetSinglePostQuery(slug ?? "", { skip: !slug });
 	const canUpdate =
 		data?.post.author_username === currentUser?.profile.username;
 	return (
