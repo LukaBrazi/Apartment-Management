@@ -12,11 +12,14 @@ import pytest
 from rest_framework.test import APIClient
 
 from apps.issues.models import Issue
+from apps.news.models import News
 from apps.organizations.models import Organization, OrganizationMembership, OrgRole
 from apps.tests.factories import (
+    AdminUserFactory,
     BuildingFactory,
     EntranceFactory,
     IssueFactory,
+    NewsFactory,
     UnitFactory,
     UserFactory,
 )
@@ -226,3 +229,65 @@ class TestIssueStatusUpdate:
 
         issue.refresh_from_db()
         assert (issue.title, issue.description) == (title, description)
+
+
+# ── News: admin endpoints ────────────────────────────────────────────────────
+
+
+class TestNewsAdmin:
+    url = f"{API}/news/admin/"
+    payload = {"title": "Нова", "excerpt": "e", "body": "b", "is_published": True}
+
+    def _titles(self, user):
+        return {n["title"] for n in client_for(user).get(self.url).data["news"]}
+
+    def test_staff_lists_only_own_org_news(self, staff_a, org_a, org_b):
+        NewsFactory(title="mine", organization=org_a)
+        NewsFactory(title="draft of B", organization=org_b)
+
+        assert self._titles(staff_a) == {"mine"}
+
+    @pytest.mark.parametrize("method", ["get", "patch", "delete"])
+    def test_staff_cannot_touch_news_of_another_org(self, staff_a, org_b, method):
+        news = NewsFactory(title="B", organization=org_b)
+
+        resp = getattr(client_for(staff_a), method)(
+            f"{self.url}{news.slug}/", {"title": "hacked"}, format="json"
+        )
+
+        assert resp.status_code == 404
+        news.refresh_from_db()
+        assert news.title == "B"
+
+    def test_created_news_belongs_to_callers_org(self, staff_a, org_a):
+        resp = client_for(staff_a).post(self.url, self.payload, format="json")
+
+        assert resp.status_code == 201
+        assert News.objects.get().organization == org_a
+
+    def test_staff_cannot_create_news_for_another_org(self, staff_a, org_b):
+        resp = client_for(staff_a).post(
+            self.url, {**self.payload, "organization": str(org_b.id)}, format="json"
+        )
+
+        assert resp.status_code == 400
+        assert not News.objects.exists()
+
+    @pytest.mark.parametrize("target", ["org_b", None])
+    def test_staff_cannot_move_news_out_of_own_org(self, request, staff_a, org_a, target):
+        news = NewsFactory(organization=org_a)
+        value = str(request.getfixturevalue(target).id) if target else None
+
+        resp = client_for(staff_a).patch(
+            f"{self.url}{news.slug}/", {"organization": value}, format="json"
+        )
+
+        assert resp.status_code == 400
+        news.refresh_from_db()
+        assert news.organization == org_a
+
+    def test_superuser_can_publish_global_news(self):
+        resp = client_for(AdminUserFactory()).post(self.url, self.payload, format="json")
+
+        assert resp.status_code == 201
+        assert News.objects.get().organization is None

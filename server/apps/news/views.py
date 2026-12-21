@@ -4,12 +4,14 @@ from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.apartments.views import _resolve_caller_organization
 from apps.news.models import News, NewsCategory, NewsRead
 from apps.news.serializers import (
     NewsAdminSerializer,
     NewsDetailSerializer,
     NewsListSerializer,
 )
+from apps.organizations.utils import scope_to_user_orgs
 
 
 class NewsListAPIView(APIView):
@@ -82,14 +84,21 @@ class NewsAdminListCreateAPIView(APIView):
     permission_classes = [permissions.IsAdminUser]
 
     def get(self, request, *args, **kwargs):
-        qs = News.objects.all().order_by("-created_at")
+        qs = scope_to_user_orgs(News.objects.order_by("-created_at"), request.user)
         serializer = NewsAdminSerializer(qs, many=True, context={"request": request})
         return Response({"news": serializer.data})
 
     def post(self, request, *args, **kwargs):
         serializer = NewsAdminSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
-        news = serializer.save(author=request.user)
+        extra = {}
+        if not request.user.is_superuser and not serializer.validated_data.get(
+            "organization"
+        ):
+            # Without the pin a staff article would become global (org=NULL)
+            # and show up in every ЖК.
+            extra["organization"] = _resolve_caller_organization(request.user)
+        news = serializer.save(author=request.user, **extra)
 
         # Fire TG broadcast if admin checked «Notify subscribers» and article is published.
         if news.notify_subscribers and news.is_published:
@@ -105,7 +114,9 @@ class NewsAdminDetailAPIView(APIView):
     permission_classes = [permissions.IsAdminUser]
 
     def get_object(self, slug):
-        return get_object_or_404(News, slug=slug)
+        return get_object_or_404(
+            scope_to_user_orgs(News.objects.all(), self.request.user), slug=slug
+        )
 
     def get(self, request, slug, *args, **kwargs):
         news = self.get_object(slug)

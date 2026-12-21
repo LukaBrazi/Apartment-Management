@@ -91,3 +91,16 @@ class NewsAdminSerializer(TaggitSerializer, serializers.ModelSerializer):
             "views_count", "external_url", "created_at",
         ]
         read_only_fields = ["id", "slug", "views_count", "created_at", "author_name"]
+
+    def validate_organization(self, value):
+        """Staff may only target their own organisations; NULL means global."""
+        from apps.organizations.utils import get_user_organizations
+
+        user = self.context["request"].user
+        if user.is_superuser:
+            return value
+        if value is None and self.instance is None:
+            return value  # the view pins the caller's organisation
+        if value is None or not get_user_organizations(user).filter(pk=value.pk).exists():
+            raise serializers.ValidationError("Немає доступу до цієї організації.")
+        return value
