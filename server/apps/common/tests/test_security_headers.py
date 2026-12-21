@@ -120,3 +120,17 @@ class TestSecurityHeadersConfig:
             "headers() callback not declared on the exported nextConfig "
             "object — the security headers above are unreachable."
         )
+
+
+def test_next_image_optimizer_is_disabled():
+    """Next 14 has an unauthenticated RCE in ``/_next/image`` (AVIF / SVG).
+
+    GHSA-2xp9-vwfh-vxw4 and GHSA-2464-fhr4-w9xw have no fix for 14.x.  With
+    ``unoptimized`` the endpoint answers 404.  Remove only after moving to
+    a patched major version.
+    """
+    config = (
+        Path(__file__).resolve().parents[4] / "client" / "next.config.mjs"
+    ).read_text(encoding="utf-8")
+
+    assert re.search(r"images:\s*\{[^}]*\bunoptimized:\s*true", config)
