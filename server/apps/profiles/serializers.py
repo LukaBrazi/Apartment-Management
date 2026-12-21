@@ -244,6 +244,12 @@ class AdminUpdateProfileSerializer(serializers.ModelSerializer):
             "unit_id",
         ]
 
+    def validate_unit_id(self, value):
+        if value is not None:
+            self._unit = _get_unit_in_scope(value, self.context["request"].user)
+        return value
+
+    @transaction.atomic
     def update(self, instance, validated_data):
         unit_id = validated_data.pop("unit_id", ...)
         for attr, value in validated_data.items():
@@ -255,7 +261,7 @@ class AdminUpdateProfileSerializer(serializers.ModelSerializer):
         # primary residency; a concrete id promotes that Unit to the
         # user's primary residency (and demotes any prior primary).
         if unit_id is not ...:
-            from apps.apartments.models import Residency, ResidencyRole, Unit
+            from apps.apartments.models import Residency, ResidencyRole
 
             user = instance.user
             if unit_id is None:
@@ -263,7 +269,17 @@ class AdminUpdateProfileSerializer(serializers.ModelSerializer):
                     is_primary=False
                 )
             else:
-                unit = Unit.objects.get(id=unit_id)
+                unit = self._unit
+                org = unit.entrance.building.organization
+                if org is not None:
+                    # A superuser may move someone across organisations;
+                    # without a membership they would lose sight of
+                    # everything in the new one.
+                    from apps.organizations.models import OrganizationMembership
+
+                    OrganizationMembership.objects.update_or_create(
+                        user=user, organization=org, defaults={"is_active": True}
+                    )
                 Residency.objects.update_or_create(
                     user=user,
                     unit=unit,

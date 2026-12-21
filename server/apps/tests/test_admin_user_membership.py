@@ -122,3 +122,43 @@ class TestCreate:
 
     def test_unknown_unit_is_rejected(self, staff):
         assert create(staff, unit_id=str(uuid4())).status_code == 400
+
+
+class TestMoveToAnotherUnit:
+    @pytest.fixture
+    def tenant(self, org):
+        user = UserFactory()
+        OrganizationMembership.objects.create(user=user, organization=org)
+        ResidencyFactory(user=user, unit=make_unit(org), is_primary=True)
+        return user
+
+    def _move(self, actor, tenant, unit_id):
+        return client_for(actor).patch(
+            f"/api/v1/profiles/admin/{tenant.profile.slug}/update/",
+            {"unit_id": str(unit_id)},
+            format="json",
+        )
+
+    def test_staff_can_move_tenant_within_org(self, staff, tenant, org):
+        unit = make_unit(org)
+
+        assert self._move(staff, tenant, unit.id).status_code == 200
+        assert tenant.residencies.get(is_primary=True).unit == unit
+
+    def test_staff_cannot_move_tenant_to_unit_of_another_org(
+        self, staff, tenant, other_org
+    ):
+        before = tenant.residencies.get(is_primary=True).unit
+
+        resp = self._move(staff, tenant, make_unit(other_org).id)
+
+        assert resp.status_code == 400
+        assert tenant.residencies.get(is_primary=True).unit == before
+
+    def test_superuser_move_to_another_org_adds_membership(self, tenant, other_org):
+        resp = self._move(AdminUserFactory(), tenant, make_unit(other_org).id)
+
+        assert resp.status_code == 200
+        assert tenant.organization_memberships.filter(
+            organization=other_org, is_active=True
+        ).exists()
