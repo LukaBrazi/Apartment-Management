@@ -117,3 +117,21 @@ class TestIssueAdminUpdate:
         assert resp.status_code == 403
         issue_a.refresh_from_db()
         assert issue_a.status == "reported"
+
+    def test_cannot_assign_worker_from_another_org(self, staff_a, issue_a, org_b):
+        worker_b = make_member(org_b, OrgRole.STAFF, occupation="plumber")
+
+        resp = self._patch(staff_a, issue_a, assigned_to_username=worker_b.username)
+
+        assert resp.status_code == 400
+        issue_a.refresh_from_db()
+        assert issue_a.assigned_to is None
+
+    def test_can_assign_worker_from_same_org(self, staff_a, issue_a, org_a):
+        worker_a = make_member(org_a, OrgRole.STAFF, occupation="plumber")
+
+        resp = self._patch(staff_a, issue_a, assigned_to_username=worker_a.username)
+
+        assert resp.status_code == 200
+        issue_a.refresh_from_db()
+        assert issue_a.assigned_to == worker_a

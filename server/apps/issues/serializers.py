@@ -290,6 +290,14 @@ class IssueAdminUpdateSerializer(serializers.ModelSerializer):
                     )
             except Profile.DoesNotExist:
                 pass
+
+            org_id = getattr(self.instance, "organization_id", None)
+            if org_id and not user.organization_memberships.filter(
+                organization_id=org_id, is_active=True
+            ).exists():
+                raise serializers.ValidationError(
+                    "Виконавець не належить до організації цієї заявки."
+                )
         return user
 
 
