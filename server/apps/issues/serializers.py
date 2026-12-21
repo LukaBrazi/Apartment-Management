@@ -4,7 +4,7 @@ from typing import Dict
 
 from apps.common.models import ContentView
 from apps.issues.emails import send_resolution_email
-from apps.issues.models import Issue, IssueReview
+from apps.issues.models import ALLOWED_TRANSITIONS, Issue, IssueReview
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.utils import timezone
@@ -220,6 +220,22 @@ class IssueStatusUpdateSerializer(serializers.ModelSerializer):
             "resolved_by",
             "resolved_on",
         ]
+        # The report itself belongs to the tenant; only the status moves.
+        read_only_fields = ["title", "description", "resolved_on"]
+
+    def validate_status(self, value: str) -> str:
+        """Allow only the steps defined in ``ALLOWED_TRANSITIONS``.
+
+        Dispatchers who need to override the flow use the admin endpoint.
+        """
+        current = self.instance.status if self.instance else None
+        if value != current and value not in ALLOWED_TRANSITIONS.get(current, set()):
+            labels = dict(Issue.IssueStatus.choices)
+            raise serializers.ValidationError(
+                f"Не можна змінити статус з «{labels.get(current, current)}» "
+                f"на «{labels[value]}»."
+            )
+        return value
 
     # Method to update the issue
     def update(self, instance: Issue, validated_data: Dict) -> Issue:

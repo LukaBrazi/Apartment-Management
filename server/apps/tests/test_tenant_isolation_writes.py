@@ -180,3 +180,49 @@ class TestIssueCreateForUnit:
             unit = make_unit(org)
             assert self._post(staff_ab, unit).status_code == 201
             assert Issue.objects.get(unit=unit).organization == org
+
+
+# ── Issues: status update by the assignee ────────────────────────────────────
+
+
+class TestIssueStatusUpdate:
+    @pytest.fixture
+    def worker(self, org_a):
+        return make_member(org_a, OrgRole.STAFF, occupation="plumber")
+
+    @pytest.fixture
+    def issue(self, issue_a, worker):
+        issue_a.assigned_to = worker
+        issue_a.save()
+        return issue_a
+
+    def _patch(self, user, issue, **body):
+        return client_for(user).patch(
+            f"{API}/issues/update/{issue.id}/", body, format="json"
+        )
+
+    def test_worker_cannot_skip_steps(self, worker, issue):
+        resp = self._patch(worker, issue, status="done")
+
+        assert resp.status_code == 400
+        issue.refresh_from_db()
+        assert issue.status == "reported"
+
+    def test_worker_can_walk_the_whole_flow(self, worker, issue):
+        for step in ("accepted", "in_progress", "done"):
+            assert self._patch(worker, issue, status=step).status_code == 200
+
+        issue.refresh_from_db()
+        assert issue.status == "done"
+        assert issue.resolved_on is not None
+
+    def test_resubmitting_current_status_is_allowed(self, worker, issue):
+        assert self._patch(worker, issue, status="reported").status_code == 200
+
+    def test_worker_cannot_rewrite_the_report(self, worker, issue):
+        title, description = issue.title, issue.description
+
+        self._patch(worker, issue, status="accepted", title="X", description="Y")
+
+        issue.refresh_from_db()
+        assert (issue.title, issue.description) == (title, description)
