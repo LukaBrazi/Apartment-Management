@@ -248,7 +248,11 @@ class OrganizationViewSet(viewsets.ModelViewSet):
                 # Staff can edit the profiles of their members, and a
                 # profile is shared by all organisations.  Only the
                 # platform may link a user who already lives elsewhere.
-                if user.organization_memberships.filter(is_active=True).exists():
+                if (
+                    user.organization_memberships.filter(is_active=True)
+                    .exclude(organization=org)
+                    .exists()
+                ):
                     raise ValidationError(
                         "Користувач уже належить до іншої організації. "
                         "Зверніться до адміністратора платформи."

@@ -326,6 +326,7 @@ class AdminCreateUserSerializer(serializers.Serializer):
     def create(self, validated_data):
         from apps.apartments.views import _resolve_caller_organization
         from apps.organizations.models import OrganizationMembership, OrgRole
+        from apps.organizations.utils import get_user_organizations
         from django.contrib.auth import get_user_model
         User = get_user_model()
         occupation = validated_data.pop("occupation")
@@ -333,9 +334,12 @@ class AdminCreateUserSerializer(serializers.Serializer):
         validated_data.pop("unit_id", None)
         unit = getattr(self, "_unit", None)
         caller = self.context["request"].user
-        org = (
-            unit.entrance.building.organization if unit is not None else None
-        ) or _resolve_caller_organization(caller)
+        org = unit.entrance.building.organization if unit is not None else None
+        if org is None:
+            # A superuser "belongs" to every organisation: with several to
+            # choose from, leave the user unassigned instead of guessing.
+            if not caller.is_superuser or get_user_organizations(caller).count() == 1:
+                org = _resolve_caller_organization(caller)
         user = User.objects.create(**validated_data, is_active=True)
         user.set_password(password)
         user.save()

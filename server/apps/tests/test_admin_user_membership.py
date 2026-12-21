@@ -162,3 +162,21 @@ class TestMoveToAnotherUnit:
         assert tenant.organization_memberships.filter(
             organization=other_org, is_active=True
         ).exists()
+
+
+def test_superuser_with_several_orgs_does_not_guess(org, other_org):
+    """Membership opens the profile to that org's staff, so never pick
+    an arbitrary ЖК when the superuser gave no unit."""
+    assert create(AdminUserFactory(), occupation="guard").status_code == 201
+
+    assert not OrganizationMembership.objects.filter(user__username="newbie").exists()
+
+
+def test_superuser_with_single_org_uses_it(org):
+    # organizations/0004 seeds a demo organisation.
+    Organization.objects.exclude(pk=org.pk).delete()
+
+    create(AdminUserFactory(), occupation="guard")
+
+    membership = OrganizationMembership.objects.get(user__username="newbie")
+    assert membership.organization == org

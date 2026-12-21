@@ -244,3 +244,14 @@ class TestMembershipBackdoors:
         membership.refresh_from_db()
         assert membership.organization == org_with_members
         assert membership.user == resident_user
+
+
+def test_adding_existing_member_says_so(org_with_members, admin_user, resident_user):
+    resp = client_for(admin_user).post(
+        f"{ORGS}{org_with_members.pk}/members/",
+        {"user_email": resident_user.email, "role": "resident"},
+        format="json",
+    )
+
+    assert resp.status_code == 400
+    assert "already a member of this organization" in str(resp.json())
