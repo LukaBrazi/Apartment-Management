@@ -1,7 +1,27 @@
 # Imports
 from apps.profiles.models import Profile
+from django.db import transaction
 from django_countries.serializer_fields import CountryField
 from rest_framework import serializers
+
+
+def _get_unit_in_scope(unit_id, user):
+    """Resolve ``unit_id`` within the caller's organisations or raise 400."""
+    from apps.apartments.models import Unit
+    from apps.organizations.utils import scope_to_user_orgs
+
+    unit = (
+        scope_to_user_orgs(
+            Unit.objects.select_related("entrance__building__organization"),
+            user,
+            field="entrance__building__organization",
+        )
+        .filter(id=unit_id)
+        .first()
+    )
+    if unit is None:
+        raise serializers.ValidationError("Квартиру не знайдено.")
+    return unit
 
 
 # Profile Serializer
@@ -281,23 +301,46 @@ class AdminCreateUserSerializer(serializers.Serializer):
             raise serializers.ValidationError("User with this username already exists.")
         return value
 
+    def validate_unit_id(self, value):
+        if value is not None:
+            self._unit = _get_unit_in_scope(value, self.context["request"].user)
+        return value
+
+    @transaction.atomic
     def create(self, validated_data):
+        from apps.apartments.views import _resolve_caller_organization
+        from apps.organizations.models import OrganizationMembership, OrgRole
         from django.contrib.auth import get_user_model
         User = get_user_model()
         occupation = validated_data.pop("occupation")
         password = validated_data.pop("password")
-        unit_id = validated_data.pop("unit_id", None)
+        validated_data.pop("unit_id", None)
+        unit = getattr(self, "_unit", None)
+        caller = self.context["request"].user
+        org = (
+            unit.entrance.building.organization if unit is not None else None
+        ) or _resolve_caller_organization(caller)
         user = User.objects.create(**validated_data, is_active=True)
         user.set_password(password)
         user.save()
         Profile.objects.filter(user=user).update(occupation=occupation)
 
+        # Strict org scoping hides users without a membership from everyone,
+        # including the admin who has just created them.
+        if org is not None:
+            residents = (Profile.Occupation.TENANT, Profile.Occupation.OWNER)
+            OrganizationMembership.objects.create(
+                user=user,
+                organization=org,
+                role=OrgRole.RESIDENT if occupation in residents else OrgRole.STAFF,
+                invited_by=caller,
+            )
+
         # PR-11: assign the Unit via the ``Residency`` through-model —
         # ``Profile.unit`` FK no longer exists.
-        if unit_id:
-            from apps.apartments.models import Residency, ResidencyRole, Unit
+        if unit is not None:
+            from apps.apartments.models import Residency, ResidencyRole
 
-            unit = Unit.objects.get(id=unit_id)
             Residency.objects.update_or_create(
                 user=user,
                 unit=unit,
