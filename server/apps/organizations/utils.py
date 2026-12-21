@@ -51,3 +51,13 @@ def share_organization(user, other):
     return other.organization_memberships.filter(
         is_active=True, organization__in=get_user_organizations(user)
     ).exists()
+
+
+def role_for_occupation(occupation):
+    """Default membership role for a profile occupation."""
+    from apps.organizations.models import OrgRole
+    from apps.profiles.models import Profile
+
+    if occupation in (Profile.Occupation.TENANT, Profile.Occupation.OWNER):
+        return OrgRole.RESIDENT
+    return OrgRole.STAFF

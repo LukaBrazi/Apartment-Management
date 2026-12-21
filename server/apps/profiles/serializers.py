@@ -325,8 +325,11 @@ class AdminCreateUserSerializer(serializers.Serializer):
     @transaction.atomic
     def create(self, validated_data):
         from apps.apartments.views import _resolve_caller_organization
-        from apps.organizations.models import OrganizationMembership, OrgRole
-        from apps.organizations.utils import get_user_organizations
+        from apps.organizations.models import OrganizationMembership
+        from apps.organizations.utils import (
+            get_user_organizations,
+            role_for_occupation,
+        )
         from django.contrib.auth import get_user_model
         User = get_user_model()
         occupation = validated_data.pop("occupation")
@@ -348,11 +351,10 @@ class AdminCreateUserSerializer(serializers.Serializer):
         # Strict org scoping hides users without a membership from everyone,
         # including the admin who has just created them.
         if org is not None:
-            residents = (Profile.Occupation.TENANT, Profile.Occupation.OWNER)
             OrganizationMembership.objects.create(
                 user=user,
                 organization=org,
-                role=OrgRole.RESIDENT if occupation in residents else OrgRole.STAFF,
+                role=role_for_occupation(occupation),
                 invited_by=caller,
             )
 
