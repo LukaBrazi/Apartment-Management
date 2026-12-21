@@ -199,3 +199,48 @@ class TestAddMember:
         resp = self._add(admin_user, org_with_members, newcomer, role)
 
         assert resp.status_code == 403
+
+
+class TestMembershipBackdoors:
+    """The generic memberships endpoint must not bypass ``members/``."""
+
+    @pytest.fixture
+    def other_org(self):
+        return Organization.objects.create(name="Other", slug="other")
+
+    def test_admin_cannot_create_membership_directly(
+        self, org_with_members, other_org, admin_user, resident_user
+    ):
+        for user, org in ((admin_user, other_org), (resident_user, other_org)):
+            client_for(admin_user).post(
+                MEMBERSHIPS,
+                {"user": user.pk, "organization": org.pk, "role": "director"},
+                format="json",
+            )
+
+        assert not other_org.memberships.exists()
+
+    def test_resident_cannot_create_membership_directly(self, other_org, resident_user):
+        resp = client_for(resident_user).post(
+            MEMBERSHIPS,
+            {"user": resident_user.pk, "organization": other_org.pk, "role": "director"},
+            format="json",
+        )
+
+        assert resp.status_code in (403, 405)
+        assert not other_org.memberships.exists()
+
+    def test_patch_cannot_move_membership(
+        self, org_with_members, other_org, admin_user, resident_user, staff_user
+    ):
+        membership = membership_of(resident_user, org_with_members)
+
+        client_for(admin_user).patch(
+            f"{MEMBERSHIPS}{membership.pk}/",
+            {"organization": other_org.pk, "user": staff_user.pk},
+            format="json",
+        )
+
+        membership.refresh_from_db()
+        assert membership.organization == org_with_members
+        assert membership.user == resident_user

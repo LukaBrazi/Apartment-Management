@@ -305,6 +305,10 @@ class OrganizationMembershipViewSet(viewsets.ModelViewSet):
     serializer_class = OrganizationMembershipSerializer
     renderer_classes = (GenericJSONRenderer,)
     permission_classes = (permissions.IsAuthenticated,)
+    # No POST: members are added through ``organizations/<id>/members/``,
+    # which checks roles.  Here ``organization`` is read-only, so a create
+    # could only end in an IntegrityError.
+    http_method_names = ["get", "patch", "put", "delete", "head", "options"]
 
     def get_queryset(self):
         """Отримати QuerySet членства.
