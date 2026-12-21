@@ -123,11 +123,12 @@ class Profile(TimeStampedModel):
     phone_number = PhoneNumberField(
         _("Phone Number"),
         max_length=15,
-        default="+91-9204178296",
+        blank=True,
+        default="",
     )
-    country_of_origin = CountryField(_("Country of Origin"), default="IN")
+    country_of_origin = CountryField(_("Country of Origin"), default="UA")
     city_of_origin = models.CharField(
-        _("City of Origin"), max_length=180, default="Nagpur"
+        _("City of Origin"), max_length=180, blank=True, default=""
     )
     # PR-11: ``Profile.unit`` FK removed.  The canonical source of a
     # tenant's home Unit is now the ``Residency`` through-model — see
