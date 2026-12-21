@@ -126,17 +126,27 @@ export default function MyPassesView() {
 	const [page, setPage] = useState(1);
 	const [filter, setFilter] = useState<FilterType>("active");
 
-	const { data, isLoading, isFetching } = useGetMyPassesQuery({ page });
+	const { data, isLoading, isFetching } = useGetMyPassesQuery();
 
 	const passes = data?.results ?? [];
-	const totalCount = data?.count ?? 0;
-	const totalPages = Math.ceil(totalCount / PAGE_SIZE);
-	const hasPrev = page > 1;
-	const hasNext = page < totalPages;
-
 	const activePasses = passes.filter((p) => p.status !== "closed");
 	const closedPasses = passes.filter((p) => p.status === "closed");
-	const displayedPasses = filter === "active" ? activePasses : closedPasses;
+	const filteredPasses = filter === "active" ? activePasses : closedPasses;
+
+	const totalPages = Math.max(1, Math.ceil(filteredPasses.length / PAGE_SIZE));
+	// Deleting the last pass of a page must not leave the user on an empty one.
+	const currentPage = Math.min(page, totalPages);
+	const hasPrev = currentPage > 1;
+	const hasNext = currentPage < totalPages;
+	const displayedPasses = filteredPasses.slice(
+		(currentPage - 1) * PAGE_SIZE,
+		currentPage * PAGE_SIZE,
+	);
+
+	const changeFilter = (next: FilterType) => {
+		setFilter(next);
+		setPage(1);
+	};
 
 	return (
 		<div className="max-w-3xl mx-auto">
@@ -177,14 +187,14 @@ export default function MyPassesView() {
 						<FilterTab
 							active={filter === "active"}
 							count={activePasses.length}
-							onClick={() => setFilter("active")}
+							onClick={() => changeFilter("active")}
 						>
 							Активні
 						</FilterTab>
 						<FilterTab
 							active={filter === "closed"}
 							count={closedPasses.length}
-							onClick={() => setFilter("closed")}
+							onClick={() => changeFilter("closed")}
 						>
 							Архів
 						</FilterTab>
@@ -214,7 +224,7 @@ export default function MyPassesView() {
 					{totalPages > 1 && (
 						<div className="flex items-center justify-center gap-4 mt-8">
 							<button
-								onClick={() => setPage((p) => p - 1)}
+								onClick={() => setPage(currentPage - 1)}
 								disabled={!hasPrev || isFetching}
 								className="flex items-center gap-1 rounded-xl border border-[#E2E8F0] px-3 py-2 text-sm font-medium text-[#475569] hover:bg-[#F8FAFC] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
 							>
@@ -224,13 +234,13 @@ export default function MyPassesView() {
 
 							<span className="text-sm text-[#64748B]">
 								Сторінка{" "}
-								<span className="font-semibold text-[#0F172A]">{page}</span>{" "}
+								<span className="font-semibold text-[#0F172A]">{currentPage}</span>{" "}
 								з{" "}
 								<span className="font-semibold text-[#0F172A]">{totalPages}</span>
 							</span>
 
 							<button
-								onClick={() => setPage((p) => p + 1)}
+								onClick={() => setPage(currentPage + 1)}
 								disabled={!hasNext || isFetching}
 								className="flex items-center gap-1 rounded-xl border border-[#E2E8F0] px-3 py-2 text-sm font-medium text-[#475569] hover:bg-[#F8FAFC] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
 							>

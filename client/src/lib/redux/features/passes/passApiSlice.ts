@@ -4,6 +4,7 @@ import {
 	VehiclePassCreateResponse,
 	VehiclePassesResponse,
 } from "@/types";
+import { allPages } from "../api/allPages";
 import { baseApiSlice } from "../api/baseApiSlice";
 
 interface PassListParams {
@@ -23,18 +24,12 @@ export const passApiSlice = baseApiSlice.injectEndpoints({
 			}),
 			invalidatesTags: ["VehiclePass"],
 		}),
-		getMyPasses: builder.query<VehiclePassesResponse, { page?: number; status?: string } | void>({
-			query: (params) => ({
-				url: "/passes/my/",
-				params: params ?? undefined,
-			}),
+		getMyPasses: builder.query<VehiclePassesResponse, { status?: string } | void>({
+			queryFn: allPages("/passes/my/"),
 			providesTags: ["VehiclePass"],
 		}),
 		getAllPasses: builder.query<VehiclePassesResponse, PassListParams>({
-			query: (params) => ({
-				url: "/passes/",
-				params,
-			}),
+			queryFn: allPages("/passes/"),
 			providesTags: ["VehiclePass"],
 		}),
 		closePass: builder.mutation<VehiclePass, string>({

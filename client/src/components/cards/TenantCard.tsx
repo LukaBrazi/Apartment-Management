@@ -140,7 +140,7 @@ function TenantCardContent() {
 	const { data, isLoading } = useGetAllUsersQuery({ searchTerm, page });
 
 	const total = data?.profiles.count ?? 0;
-	const totalPages = Math.ceil(total / 9);
+	const totalPages = Math.ceil(total / 10);
 
 	return (
 		<div className="space-y-4">

@@ -1,3 +1,4 @@
+import { allPages } from "../api/allPages";
 import { baseApiSlice } from "../api/baseApiSlice";
 import {
 	AdminCreateUserData,
@@ -28,7 +29,7 @@ export const adminApiSlice = baseApiSlice.injectEndpoints({
 	endpoints: (builder) => ({
 		// Issues
 		getAdminIssues: builder.query<AdminIssuesResponse, void>({
-			query: () => "/issues/",
+			queryFn: allPages("/issues/", "issues"),
 			providesTags: ["Issue"],
 		}),
 		adminUpdateIssue: builder.mutation<
@@ -45,7 +46,7 @@ export const adminApiSlice = baseApiSlice.injectEndpoints({
 
 		// Profiles (admin)
 		getAdminAllProfiles: builder.query<AdminProfilesResponse, void>({
-			query: () => "/profiles/admin/all/",
+			queryFn: allPages("/profiles/admin/all/", "profiles"),
 			providesTags: ["User"],
 		}),
 		adminUpdateProfile: builder.mutation<
@@ -62,7 +63,7 @@ export const adminApiSlice = baseApiSlice.injectEndpoints({
 
 		// Announcements (admin)
 		getAdminAnnouncements: builder.query<AnnouncementsResponse, void>({
-			query: () => "/posts/announcements/admin/",
+			queryFn: allPages("/posts/announcements/admin/"),
 			providesTags: ["Announcement"],
 		}),
 		createAnnouncement: builder.mutation<
@@ -97,7 +98,7 @@ export const adminApiSlice = baseApiSlice.injectEndpoints({
 
 		// Passes
 		getAdminPasses: builder.query<VehiclePassesResponse, void>({
-			query: () => "/passes/",
+			queryFn: allPages("/passes/"),
 			providesTags: ["VehiclePass"],
 		}),
 		closePass: builder.mutation<VehiclePass, string>({
@@ -110,7 +111,10 @@ export const adminApiSlice = baseApiSlice.injectEndpoints({
 
 		// Workers/technicians
 		getAdminWorkers: builder.query<NonTenantResponse, void>({
-			query: () => "/profiles/non-tenant-profiles/",
+			queryFn: allPages(
+				"/profiles/non-tenant-profiles/",
+				"non_tenant_profiles",
+			),
 			providesTags: ["User"],
 		}),
 

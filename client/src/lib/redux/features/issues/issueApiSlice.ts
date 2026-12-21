@@ -11,6 +11,7 @@ import {
 	UpdateIssueData,
 	UpdateIssueResponse,
 } from "@/types";
+import { allPages } from "../api/allPages";
 import { baseApiSlice } from "../api/baseApiSlice";
 
 export const issueApiSlice = baseApiSlice.injectEndpoints({
@@ -26,11 +27,11 @@ export const issueApiSlice = baseApiSlice.injectEndpoints({
 			invalidatesTags: ["Issue"],
 		}),
 		getMyIssues: builder.query<MyIssuesResponse, void>({
-			query: () => "/issues/my-issues/",
+			queryFn: allPages("/issues/my-issues/", "my_issues"),
 			providesTags: ["Issue"],
 		}),
 		getMyAssignedIssues: builder.query<MyAssignedIssuesResponse, string>({
-			query: () => "/issues/assigned/",
+			queryFn: allPages("/issues/assigned/", "assigned_issues"),
 			providesTags: ["Issue"],
 		}),
 		// PR-16: COUNT-only stats endpoint for the sidebar badge.

@@ -4,10 +4,11 @@ import Spinner from "@/components/shared/Spinner";
 import VehiclePassCard from "@/components/cards/VehiclePassCard";
 import { useGetAllPassesQuery } from "@/lib/redux/features/passes/passApiSlice";
 import { ShieldIcon, AlertTriangle } from "lucide-react";
+import { format } from "date-fns";
 import { useState } from "react";
 
 export default function GuardPortalView() {
-	const today = new Date().toISOString().split("T")[0];
+	const today = format(new Date(), "yyyy-MM-dd");
 	const [selectedDate, setSelectedDate] = useState<string>(today);
 	const [statusFilter, setStatusFilter] = useState<string>("");
 

@@ -3,6 +3,7 @@ import {
 	ReportTenantData,
 	ReportTenantResponse,
 } from "@/types";
+import { allPages } from "../api/allPages";
 import { baseApiSlice } from "../api/baseApiSlice";
 
 export const reportApiSlice = baseApiSlice.injectEndpoints({
@@ -21,7 +22,7 @@ export const reportApiSlice = baseApiSlice.injectEndpoints({
 			// Earlier `/reports/me/` returned 404 → empty list after a
 			// successful create — exactly the reported "скарга створена,
 			// але у списку нема" symptom.
-			query: () => "/reports/my-reports/",
+			queryFn: allPages("/reports/my-reports/", "reports"),
 			providesTags: ["Report"],
 		}),
 	}),

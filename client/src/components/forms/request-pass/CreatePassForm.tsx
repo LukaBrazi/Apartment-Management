@@ -1,5 +1,6 @@
 "use client";
 
+import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import Spinner from "@/components/shared/Spinner";
 import { useCreatePassMutation } from "@/lib/redux/features/passes/passApiSlice";
@@ -51,7 +52,7 @@ export default function CreatePassForm() {
 				<input
 					type="date"
 					{...register("visit_date")}
-					min={new Date().toISOString().split("T")[0]}
+					min={format(new Date(), "yyyy-MM-dd")}
 					className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm dark:bg-deepBlueGrey dark:text-babyPowder dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-pumpkin"
 				/>
 				{errors.visit_date && (

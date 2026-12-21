@@ -14,6 +14,7 @@ import {
 	UpdatePostData,
 	UpvoteDownvoteResponse,
 } from "@/types";
+import { allPages } from "../api/allPages";
 import { baseApiSlice } from "../api/baseApiSlice";
 
 export const postApiSlice = baseApiSlice.injectEndpoints({
@@ -71,7 +72,7 @@ export const postApiSlice = baseApiSlice.injectEndpoints({
 			invalidatesTags: ["Post"],
 		}),
 		getAllMyBookmarks: builder.query<BookmarkedPostsResponse, void>({
-			query: () => "/posts/bookmarked/posts/",
+			queryFn: allPages("/posts/bookmarked/posts/", "bookmarked_posts"),
 			providesTags: ["Post"],
 		}),
 		getTopPosts: builder.query<TopPostsResponse, void>({
@@ -95,7 +96,7 @@ export const postApiSlice = baseApiSlice.injectEndpoints({
 			invalidatesTags: ["Post"],
 		}),
 		getTenantAnnouncements: builder.query<AnnouncementsResponse, void>({
-			query: () => "/posts/announcements/",
+			queryFn: allPages("/posts/announcements/"),
 			providesTags: ["Post"],
 		}),
 	}),

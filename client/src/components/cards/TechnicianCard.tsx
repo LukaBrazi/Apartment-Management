@@ -29,7 +29,7 @@ export default function TechnicianCard() {
 	const technicians = data?.non_tenant_profiles;
 
 	const totalCount = technicians?.count || 0;
-	const totalPages = Math.ceil(totalCount / 9);
+	const totalPages = Math.ceil(totalCount / 10);
 
 	if (isLoading) {
 		return (
