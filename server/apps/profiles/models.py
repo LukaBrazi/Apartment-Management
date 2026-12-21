@@ -165,6 +165,11 @@ class Profile(TimeStampedModel):
         if user is None or not getattr(user, "pk", None):
             return None
 
+        # Lists prefetch this, see ``with_list_relations`` in the views.
+        prefetched = getattr(user, "primary_residencies", None)
+        if prefetched is not None:
+            return prefetched[0].unit if prefetched else None
+
         from apps.apartments.models import Residency
 
         residency = (
@@ -217,7 +222,10 @@ class Profile(TimeStampedModel):
         """
 
         # Get the average rating
-        average = self.user.received_ratings.aggregate(Avg("rating"))["rating__avg"]
+        if hasattr(self, "rating_average"):  # annotated by the list views
+            average = self.rating_average
+        else:
+            average = self.user.received_ratings.aggregate(Avg("rating"))["rating__avg"]
 
         # Return the average rating rounded to 2 decimal places
         return round(average, 2) if average is not None else 0.0

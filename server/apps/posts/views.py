@@ -18,7 +18,7 @@ from apps.posts.serializers import (
     UpvotePostSerializer,
 )
 from django.contrib.contenttypes.models import ContentType
-from django.db.models import Count
+from django.db.models import Count, Exists, OuterRef, Prefetch
 from django.db.models.query import QuerySet
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -54,6 +54,31 @@ def _scope_posts_to_user_orgs(qs: "QuerySet", user) -> "QuerySet":
     if user.is_superuser:
         return qs
     return qs.filter(organization__in=get_user_organizations(user))
+
+
+def _with_list_relations(qs: "QuerySet", user) -> "QuerySet":
+    """Load everything ``PostSerializer`` reads in a fixed number of queries."""
+    bookmarks = Post.bookmarked_by.through.objects.filter(
+        post_id=OuterRef("pk"), user_id=user.pk
+    )
+    upvotes = Post.upvoted_by.through.objects.filter(
+        post_id=OuterRef("pk"), user_id=user.pk
+    )
+    return (
+        qs.select_related("author__profile")
+        .prefetch_related(
+            "tags",
+            Prefetch(
+                "replies", queryset=Reply.objects.select_related("author__profile")
+            ),
+        )
+        .annotate(
+            replies_count=Count("replies", distinct=True),
+            view_count=Count("content_views", distinct=True),
+            bookmarked_by_caller=Exists(bookmarks),
+            upvoted_by_caller=Exists(upvotes),
+        )
+    )
 
 
 # PostListAPIView class
@@ -92,10 +117,9 @@ class PostListAPIView(generics.ListAPIView):
         the queryset branch for the "anon reached get_queryset" case is
         kept as defence-in-depth.
         """
-        qs = Post.objects.select_related("author__profile").annotate(
-            replies_count=Count("replies", distinct=True),
-            view_count=Count("content_views", distinct=True),
-        ).order_by("-upvotes", "-created_at")
+        qs = _with_list_relations(Post.objects.all(), self.request.user).order_by(
+            "-upvotes", "-created_at"
+        )
         return _scope_posts_to_user_orgs(qs, self.request.user)
 
 
@@ -130,11 +154,8 @@ class MyPostListAPIView(generics.ListAPIView):
             QuerySet: A queryset of Post objects created by the current user.
         """
         # Filter posts by the current user and order by upvotes and creation date
-        return Post.objects.select_related("author__profile").filter(
-            author=self.request.user
-        ).annotate(
-            replies_count=Count("replies", distinct=True),
-            view_count=Count("content_views", distinct=True),
+        return _with_list_relations(
+            Post.objects.filter(author=self.request.user), self.request.user
         ).order_by("-upvotes", "-created_at")
 
 
@@ -510,12 +531,7 @@ class BookmarkedPostsListAPIView(generics.ListAPIView):
         user = self.request.user
 
         # Return the queryset of bookmarked posts
-        return Post.objects.select_related("author__profile").filter(
-            bookmarked_by=user
-        ).annotate(
-            replies_count=Count("replies", distinct=True),
-            view_count=Count("content_views", distinct=True),
-        ).order_by("-created_at")
+        return _with_list_relations(Post.objects.filter(bookmarked_by=user), user).order_by("-created_at")
 
 
 # ReplyCreateAPIView class
@@ -781,7 +797,7 @@ class TopPostsListAPIView(generics.ListAPIView):
     # Method to get the queryset
     def get_queryset(self) -> QuerySet:
         """Top posts, scoped to caller's organisations."""
-        qs = Post.objects.annotate(
+        qs = Post.objects.select_related("author__profile").annotate(
             replies_count=Count("replies", distinct=True),
             view_count=Count("content_views", distinct=True),
         ).order_by("-upvotes", "-view_count", "-replies_count")
@@ -813,7 +829,7 @@ class PostsByTagListAPIView(generics.ListAPIView):
     def get_queryset(self) -> QuerySet:
         """Posts for a given tag, scoped to caller's organisations."""
         tag_slug = self.kwargs.get("tag_slug")
-        qs = Post.objects.filter(tags__slug=tag_slug).annotate(
-            replies_count=Count("replies")
+        qs = _with_list_relations(
+            Post.objects.filter(tags__slug=tag_slug), self.request.user
         ).order_by("-created_at")
         return _scope_posts_to_user_orgs(qs, self.request.user)

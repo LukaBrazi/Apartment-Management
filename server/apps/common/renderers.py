@@ -3,6 +3,7 @@ import json
 from typing import Any, Optional, Union
 
 from django.utils.translation import gettext_lazy as _
+from rest_framework.utils.encoders import JSONEncoder
 from rest_framework.renderers import JSONRenderer
 
 
@@ -93,6 +94,8 @@ class GenericJSONRenderer(JSONRenderer):
             return super(GenericJSONRenderer, self).render(data)
 
         # Return the JSON data
-        return json.dumps({"status_code": status_code, object_label: data}).encode(
-            self.charset
-        )
+        # DRF's encoder also knows UUID, Decimal and dates; the plain one
+        # turned such a value into a 500.
+        return json.dumps(
+            {"status_code": status_code, object_label: data}, cls=JSONEncoder
+        ).encode(self.charset)

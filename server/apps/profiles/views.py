@@ -16,7 +16,7 @@ from apps.profiles.serializers import (
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.files.base import ContentFile
-from django.db.models import QuerySet
+from django.db.models import Avg, OuterRef, Prefetch, QuerySet, Subquery
 from django.http import Http404
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import filters, generics, permissions, status
@@ -26,6 +26,34 @@ from rest_framework.views import APIView
 
 # Get the user model
 User = get_user_model()
+
+
+def with_list_relations(qs: QuerySet) -> QuerySet:
+    """Load everything ``ProfileSerializer`` reads in a fixed number of queries."""
+    from apps.apartments.models import Residency
+    from apps.ratings.models import Rating
+
+    average = (
+        Rating.objects.filter(rated_user=OuterRef("user"))
+        .order_by()
+        .values("rated_user")
+        .annotate(average=Avg("rating"))
+        .values("average")
+    )
+    return (
+        qs.select_related("user")
+        .annotate(rating_average=Subquery(average))
+        .prefetch_related(
+            "buildings",
+            Prefetch(
+                "user__residencies",
+                queryset=Residency.objects.filter(is_primary=True).select_related(
+                    "unit__entrance__building"
+                ),
+                to_attr="primary_residencies",
+            ),
+        )
+    )
 
 
 def _scope_profiles_to_user_orgs(qs: QuerySet, user) -> QuerySet:
@@ -111,7 +139,9 @@ class ProfileListAPIView(generics.ListAPIView):
             .exclude(user__is_superuser=True)
             .filter(occupation=Profile.Occupation.TENANT)
         )
-        return _scope_profiles_to_user_orgs(base, self.request.user)
+        return with_list_relations(
+            _scope_profiles_to_user_orgs(base, self.request.user)
+        )
 
 
 # ProfileDetailAPIView Class
@@ -406,7 +436,9 @@ class NonTenantProfileListAPIView(generics.ListAPIView):
             .exclude(user__is_superuser=True)
             .exclude(occupation=Profile.Occupation.TENANT)
         )
-        return _scope_profiles_to_user_orgs(base, self.request.user)
+        return with_list_relations(
+            _scope_profiles_to_user_orgs(base, self.request.user)
+        )
 
 
 # ProfileAdminListAPIView Class
@@ -461,7 +493,9 @@ class ProfileAdminListAPIView(generics.ListAPIView):
         # caller's organisations.  Cross-tenant profile enumeration is
         # the exact leak this view was exposing before.
         base = Profile.objects.select_related("user").all()
-        return _scope_profiles_to_user_orgs(base, self.request.user)
+        return with_list_relations(
+            _scope_profiles_to_user_orgs(base, self.request.user)
+        )
 
 
 # ProfileAdminUpdateAPIView Class

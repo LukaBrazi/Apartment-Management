@@ -32,7 +32,7 @@ class NewsListAPIView(APIView):
             user_orgs = get_user_organizations(request.user)
             qs = qs.filter(Q(organization__in=user_orgs) | Q(organization__isnull=True))
         qs = (
-            qs.select_related("category")
+            qs.select_related("category", "author")
             .prefetch_related("tags")
             .order_by("-pinned", "-published_at", "-created_at")
         )
@@ -84,7 +84,12 @@ class NewsAdminListCreateAPIView(APIView):
     permission_classes = [permissions.IsAdminUser]
 
     def get(self, request, *args, **kwargs):
-        qs = scope_to_user_orgs(News.objects.order_by("-created_at"), request.user)
+        qs = scope_to_user_orgs(
+            News.objects.select_related("category", "author", "organization")
+            .prefetch_related("tags")
+            .order_by("-created_at"),
+            request.user,
+        )
         serializer = NewsAdminSerializer(qs, many=True, context={"request": request})
         return Response({"news": serializer.data})
 

@@ -157,7 +157,11 @@ class ProfileSerializer(serializers.ModelSerializer):
         return None
 
     def get_managed_buildings(self, obj: Profile) -> list:
-        return list(obj.buildings.values("id", "name", "address"))
+        # ``str``: the JSON renderer cannot serialise a UUID.
+        return [
+            {"id": str(b.id), "name": b.name, "address": b.address}
+            for b in obj.buildings.all()
+        ]
 
     # Method to get the average rating
     def get_average_rating(self, obj: Profile) -> float:

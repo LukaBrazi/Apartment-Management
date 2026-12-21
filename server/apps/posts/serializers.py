@@ -405,6 +405,8 @@ class BasePostSerializer(serializers.ModelSerializer):
         # If the user is authenticated
         if user.is_authenticated:
             # Return the bookmark status
+            if hasattr(obj, "bookmarked_by_caller"):  # annotated by the lists
+                return obj.bookmarked_by_caller
             return obj.bookmarked_by.filter(id=user.id).exists()
 
         # Return false
@@ -477,6 +479,8 @@ class BasePostSerializer(serializers.ModelSerializer):
         # If the user is authenticated
         if user.is_authenticated:
             # Return the upvote status
+            if hasattr(obj, "upvoted_by_caller"):  # annotated by the lists
+                return obj.upvoted_by_caller
             return obj.upvoted_by.filter(id=user.id).exists()
 
         # Return false
