@@ -29,7 +29,7 @@ No known vulnerabilities.
 
 | Package | Version | Advisory | Severity | Notes / Action | Owner | ETA |
 |---|---|---|---|---|---|---|
-| zod | see `client/package-lock.json` | see `npm audit` | low impact here | `accepted`: validates forms in the user's own browser only; the API validates again | Dmytro | next dependency batch |
+| zod | < 4.6.6 | [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5) | high | `pending`: memory exhaustion on oversized collections. We use it for forms in the user's own browser only. The fix is a major upgrade (4.6.7) that touches every form | _to decide_ | |
 
 ## Entry template
 

@@ -24,6 +24,7 @@
 - [ ] У `DJANGO_ALLOWED_HOSTS` піддомени пишуться з крапкою: `.up.railway.app`, не `*.up.railway.app`.
 - [ ] `ALLOW_DEMO_RESET` на проді **не заданий**. Інакше щоночі о 23:00 скидатимуться демо-дані.
 - [ ] Фронт: `NEXT_PUBLIC_API_URL` заданий **до збірки**, бо він вшивається під час `npm run build`.
+      Хост із нього має бути в `DJANGO_ALLOWED_HOSTS`: саме його Django бачить від проксі фронту.
 - [ ] Healthcheck Path `/api/v1/health/` лише на Web. На Worker і Beat порожній.
 
 ## 3. Деплой

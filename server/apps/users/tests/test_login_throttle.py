@@ -129,3 +129,22 @@ def test_password_reset_is_limited_per_account(monkeypatch):
 
     assert codes[-1] == 429 and 429 not in codes[:2]
     assert ask(other.email, "10.0.0.1") != 429
+
+
+def test_reset_confirmation_does_not_share_one_account_bucket(monkeypatch):
+    """Its body has no e-mail; one common bucket would block everybody."""
+    monkeypatch.setattr(
+        SimpleRateThrottle,
+        "THROTTLE_RATES",
+        {**SimpleRateThrottle.THROTTLE_RATES, "password_reset_account": "2/hour"},
+    )
+    body = {"uid": "x", "token": "y", "new_password": "z", "re_new_password": "z"}
+
+    codes = [
+        APIClient()
+        .post("/api/v1/auth/users/reset_password_confirm/", body, format="json")
+        .status_code
+        for _ in range(5)
+    ]
+
+    assert 429 not in codes
