@@ -33,7 +33,7 @@ export const postApiSlice = baseApiSlice.injectEndpoints({
 				if (params.page) {
 					queryString.append("page", params.page.toString());
 				}
-				return `/posts/?${queryString.toString()}`;
+				return `/posts/all/?${queryString.toString()}`;
 			},
 			providesTags: ["Post"],
 		}),
