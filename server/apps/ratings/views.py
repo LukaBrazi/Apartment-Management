@@ -2,6 +2,7 @@
 from typing import Dict
 
 from apps.common.renderers import GenericJSONRenderer
+from apps.organizations.utils import share_organization
 from apps.profiles.models import Profile
 from apps.ratings.serializers import RatingSerializer
 from django.contrib.auth import get_user_model
@@ -90,6 +91,11 @@ class RatingCreateAPIView(generics.CreateAPIView):
         if rating_user == rated_user:
             # Raise a permission denied exception
             raise PermissionDenied("You cannot rate yourself.")
+
+        # Same answer as for an unknown username: do not reveal who exists
+        # in other organisations.
+        if not share_organization(rating_user, rated_user):
+            raise NotFound(f"User with username {rated_user_username} does not exist.")
 
         # Try to get the occupations
         try:

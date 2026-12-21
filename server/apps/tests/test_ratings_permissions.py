@@ -2,9 +2,23 @@
 import pytest
 from rest_framework.test import APIClient
 
+from apps.organizations.models import Organization, OrganizationMembership
 from apps.ratings.models import Rating
 from apps.profiles.models import Profile
 from apps.tests.factories import UserFactory
+
+
+def neighbour(**kwargs):
+    """A user in the ЖК shared by everyone in this module.
+
+    Only people of the same organisation can report or rate each other.
+    """
+    org, _ = Organization.objects.get_or_create(
+        slug="shared", defaults={"name": "Shared"}
+    )
+    user = UserFactory(**kwargs)
+    OrganizationMembership.objects.create(user=user, organization=org)
+    return user
 
 
 @pytest.fixture
@@ -15,7 +29,7 @@ def api_client():
 @pytest.fixture
 def tenant_user():
     """Create a tenant user."""
-    return UserFactory(username="tenant_rating")
+    return neighbour(username="tenant_rating")
 
 
 @pytest.fixture
@@ -30,7 +44,7 @@ def tenant_client(tenant_user):
 @pytest.fixture
 def worker_user():
     """Create a worker user (plumber)."""
-    worker = UserFactory(username="plumber_worker")
+    worker = neighbour(username="plumber_worker")
     worker.profile.occupation = Profile.Occupation.PLUMBER
     worker.profile.save()
     return worker
@@ -39,7 +53,7 @@ def worker_user():
 @pytest.fixture
 def another_tenant_user():
     """Create another tenant user."""
-    return UserFactory(username="another_tenant")
+    return neighbour(username="another_tenant")
 
 
 @pytest.mark.django_db
@@ -169,7 +183,7 @@ class TestRatingsPermissions:
         """
         for rating_value in [1, 2, 3, 4, 5]:
             # Create new worker for each rating to avoid duplicate constraint
-            worker = UserFactory(username=f"worker_{rating_value}")
+            worker = neighbour(username=f"worker_{rating_value}")
             worker.profile.occupation = Profile.Occupation.ELECTRICIAN
             worker.profile.save()
 
@@ -228,7 +242,7 @@ class TestRatingsPermissions:
 
         for i, rating_val in enumerate(ratings_list):
             # Create new tenant for each rating
-            tenant = UserFactory(username=f"tenant_rate_{i}")
+            tenant = neighbour(username=f"tenant_rate_{i}")
             client = APIClient()
             client.force_authenticate(user=tenant)
 

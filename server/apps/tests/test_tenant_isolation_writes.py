@@ -402,3 +402,65 @@ def test_popular_tags_ignore_tagged_news(org_a, org_b):
 
     tags = resp.json()["popular_tags"]["results"]
     assert [(t["name"], t["post_count"]) for t in tags] == [("post-tag", 1)]
+
+
+# ── Reports and ratings ──────────────────────────────────────────────────────
+
+
+class TestReportsAndRatings:
+    def _report(self, reporter, target):
+        return client_for(reporter).post(
+            f"{API}/reports/create/",
+            {
+                "title": "Скарга",
+                "description": "d",
+                "reported_person_name": "Хтось",
+                "reported_user_username": target.username,
+            },
+            format="json",
+        )
+
+    def _rate(self, rater, target):
+        return client_for(rater).post(
+            f"{API}/ratings/create/",
+            {"rated_user_username": target.username, "rating": 1, "comment": "c"},
+            format="json",
+        )
+
+    @pytest.mark.parametrize("target", ["tenant_b", "superuser"])
+    def test_reports_cannot_deactivate_account_outside_own_org(
+        self, request, org_a, target
+    ):
+        """Five reports switch an account off, so an outsider must not count."""
+        target = (
+            AdminUserFactory()
+            if target == "superuser"
+            else request.getfixturevalue(target)
+        )
+        reporter = make_member(org_a)
+
+        for _ in range(5):
+            assert self._report(reporter, target).status_code == 201
+
+        target.refresh_from_db()
+        assert target.is_active is True
+        assert target.profile.report_count == 0
+
+    def test_report_links_user_of_own_org(self, org_a):
+        target = make_member(org_a)
+
+        self._report(make_member(org_a), target)
+
+        target.profile.refresh_from_db()
+        assert target.profile.report_count == 1
+
+    def test_tenant_cannot_rate_worker_of_another_org(self, org_a, org_b):
+        worker_b = make_member(org_b, OrgRole.STAFF, occupation="plumber")
+
+        assert self._rate(make_member(org_a), worker_b).status_code == 404
+        assert not worker_b.received_ratings.exists()
+
+    def test_tenant_can_rate_worker_of_own_org(self, org_a):
+        worker_a = make_member(org_a, OrgRole.STAFF, occupation="plumber")
+
+        assert self._rate(make_member(org_a), worker_a).status_code == 201

@@ -2,8 +2,22 @@
 import pytest
 from rest_framework.test import APIClient
 
+from apps.organizations.models import Organization, OrganizationMembership
 from apps.reports.models import Report
 from apps.tests.factories import UserFactory
+
+
+def neighbour(**kwargs):
+    """A user in the ЖК shared by everyone in this module.
+
+    Only people of the same organisation can report or rate each other.
+    """
+    org, _ = Organization.objects.get_or_create(
+        slug="shared", defaults={"name": "Shared"}
+    )
+    user = UserFactory(**kwargs)
+    OrganizationMembership.objects.create(user=user, organization=org)
+    return user
 
 
 @pytest.fixture
@@ -14,7 +28,7 @@ def api_client():
 @pytest.fixture
 def authenticated_client():
     client = APIClient()
-    user = UserFactory(username="reporter_user")
+    user = neighbour(username="reporter_user")
     client.force_authenticate(user=user)
     client.user = user  # expose user for tests that reference client.user
     return client
@@ -22,7 +36,7 @@ def authenticated_client():
 
 @pytest.fixture
 def reported_user():
-    return UserFactory(username="target_user")
+    return neighbour(username="target_user")
 
 
 @pytest.mark.django_db
@@ -57,7 +71,7 @@ class TestReportsAutoBan:
         # Create 4 reports (no ban yet)
         for i in range(4):
             client = APIClient()
-            reporter = UserFactory(username=f"reporter_{i}")
+            reporter = neighbour(username=f"reporter_{i}")
             client.force_authenticate(user=reporter)
 
             resp = self._create_report(client, reported_user, f"Report {i+1}")
@@ -70,7 +84,7 @@ class TestReportsAutoBan:
 
         # Create 5th report - should trigger ban
         client = APIClient()
-        reporter_5 = UserFactory(username="reporter_final")
+        reporter_5 = neighbour(username="reporter_final")
         client.force_authenticate(user=reporter_5)
 
         resp = self._create_report(client, reported_user, "Final Report")
@@ -91,7 +105,7 @@ class TestReportsAutoBan:
         # Create 4 reports
         for i in range(4):
             client = APIClient()
-            reporter = UserFactory(username=f"reporter_4_{i}")
+            reporter = neighbour(username=f"reporter_4_{i}")
             client.force_authenticate(user=reporter)
 
             resp = self._create_report(client, reported_user, f"Report {i+1}")
@@ -131,7 +145,7 @@ class TestReportsAutoBan:
 
         for i in range(5):
             client = APIClient()
-            reporter = UserFactory(username=f"reporter_count_{i}")
+            reporter = neighbour(username=f"reporter_count_{i}")
             client.force_authenticate(user=reporter)
 
             resp = self._create_report(client, reported_user, f"Report {i+1}")
@@ -151,7 +165,7 @@ class TestReportsAutoBan:
 
         # Create one report
         client = APIClient()
-        reporter = UserFactory(username="rep_reporter")
+        reporter = neighbour(username="rep_reporter")
         client.force_authenticate(user=reporter)
         resp = self._create_report(client, reported_user)
         assert resp.status_code == 201
@@ -167,7 +181,7 @@ class TestReportsAutoBan:
         (No duplicate constraint at API level)
         """
         client = APIClient()
-        reporter = UserFactory(username="multi_reporter")
+        reporter = neighbour(username="multi_reporter")
         client.force_authenticate(user=reporter)
 
         # Create multiple reports from same reporter

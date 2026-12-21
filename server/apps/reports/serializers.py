@@ -1,4 +1,5 @@
 # Imports
+from apps.organizations.utils import share_organization
 from apps.reports.models import Report
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
@@ -42,6 +43,13 @@ class ReportSerializer(serializers.ModelSerializer):
         reported_user = None
         if username:
             reported_user = User.objects.filter(username=username).first()
+            # Linked reports lower the reputation and deactivate the account
+            # after five, so only people from the reporter's own ЖК count.
+            # The report itself is still stored with the free-text name.
+            if reported_user and not share_organization(
+                validated_data["reported_by"], reported_user
+            ):
+                reported_user = None
 
         report = Report.objects.create(
             reported_user=reported_user,

@@ -42,3 +42,12 @@ def scope_to_user_orgs(qs, user, field="organization"):
     if user.is_superuser:
         return qs
     return qs.filter(**{f"{field}__in": get_user_organizations(user)})
+
+
+def share_organization(user, other):
+    """Whether ``other`` is an active member of one of ``user``'s orgs."""
+    if user.is_superuser:
+        return True
+    return other.organization_memberships.filter(
+        is_active=True, organization__in=get_user_organizations(user)
+    ).exists()
