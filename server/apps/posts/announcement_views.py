@@ -1,7 +1,17 @@
 """Announcement API views."""
 from apps.apartments.models import Building
+from apps.organizations.utils import scope_to_user_orgs
 from apps.posts.models import Announcement
 from rest_framework import generics, permissions, serializers
+
+
+def _scope_announcements(user):
+    """Announcements in buildings of the caller's organisations."""
+    return scope_to_user_orgs(
+        Announcement.objects.select_related("building"),
+        user,
+        field="building__organization",
+    )
 
 
 class AnnouncementSerializer(serializers.ModelSerializer):
@@ -22,9 +32,10 @@ class AnnouncementListAPIView(generics.ListAPIView):
 
     def get_queryset(self):
         user = self.request.user
-        qs = Announcement.objects.filter(is_active=True)
         if user.is_staff or user.is_superuser:
-            return qs
+            return _scope_announcements(user).filter(is_active=True)
+
+        qs = Announcement.objects.filter(is_active=True)
 
         # Every authenticated user has a Profile (signal-created at user
         # creation).  Guards and workers see all announcements for their
@@ -66,6 +77,14 @@ class AnnouncementAdminSerializer(serializers.ModelSerializer):
         model = Announcement
         fields = ["id", "building", "building_name", "title", "body", "is_active", "created_at"]
 
+    def validate_building(self, building):
+        allowed = scope_to_user_orgs(
+            Building.objects.filter(pk=building.pk), self.context["request"].user
+        )
+        if not allowed.exists():
+            raise serializers.ValidationError("Немає доступу до цього будинку.")
+        return building
+
 
 class AnnouncementAdminListCreateAPIView(generics.ListCreateAPIView):
     """Admin view: list all announcements (including inactive) and create new ones."""
@@ -74,23 +93,27 @@ class AnnouncementAdminListCreateAPIView(generics.ListCreateAPIView):
     permission_classes = [permissions.IsAdminUser]
 
     def get_queryset(self):
-        return Announcement.objects.all().order_by("-created_at")
+        return _scope_announcements(self.request.user).order_by("-created_at")
 
 
 class AnnouncementAdminDetailAPIView(generics.RetrieveAPIView):
     """Admin view: retrieve a single announcement by UUID id."""
 
-    queryset = Announcement.objects.all()
     serializer_class = AnnouncementAdminSerializer
     permission_classes = [permissions.IsAdminUser]
     lookup_field = "id"
+
+    def get_queryset(self):
+        return _scope_announcements(self.request.user)
 
 
 class AnnouncementAdminUpdateDestroyAPIView(generics.RetrieveUpdateDestroyAPIView):
     """Admin view: PATCH or DELETE an announcement by UUID id."""
 
-    queryset = Announcement.objects.all()
     serializer_class = AnnouncementAdminSerializer
     permission_classes = [permissions.IsAdminUser]
     lookup_field = "id"
     http_method_names = ["get", "patch", "delete"]
+
+    def get_queryset(self):
+        return _scope_announcements(self.request.user)

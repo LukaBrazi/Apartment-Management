@@ -14,8 +14,10 @@ from rest_framework.test import APIClient
 from apps.issues.models import Issue
 from apps.news.models import News
 from apps.organizations.models import Organization, OrganizationMembership, OrgRole
+from apps.posts.models import Announcement
 from apps.tests.factories import (
     AdminUserFactory,
+    AnnouncementFactory,
     BuildingFactory,
     EntranceFactory,
     IssueFactory,
@@ -291,3 +293,67 @@ class TestNewsAdmin:
 
         assert resp.status_code == 201
         assert News.objects.get().organization is None
+
+
+# ── Announcements ────────────────────────────────────────────────────────────
+
+
+class TestAnnouncements:
+    admin_url = f"{API}/posts/announcements/admin/"
+
+    @pytest.fixture
+    def announcement_a(self, org_a):
+        return AnnouncementFactory(
+            building=BuildingFactory(organization=org_a), title="A"
+        )
+
+    @pytest.fixture
+    def announcement_b(self, org_b):
+        return AnnouncementFactory(
+            building=BuildingFactory(organization=org_b), title="B"
+        )
+
+    @pytest.mark.parametrize("path", ["", "admin/"])
+    def test_staff_lists_only_own_org(
+        self, staff_a, announcement_a, announcement_b, path
+    ):
+        resp = client_for(staff_a).get(f"{API}/posts/announcements/{path}")
+
+        assert [a["title"] for a in resp.data["results"]] == ["A"]
+
+    @pytest.mark.parametrize("method", ["get", "patch", "delete"])
+    def test_staff_cannot_touch_announcement_of_another_org(
+        self, staff_a, announcement_b, method
+    ):
+        resp = getattr(client_for(staff_a), method)(
+            f"{self.admin_url}{announcement_b.id}/", {"title": "hacked"}, format="json"
+        )
+
+        assert resp.status_code == 404
+        announcement_b.refresh_from_db()
+        assert announcement_b.title == "B"
+
+    def test_staff_cannot_announce_in_building_of_another_org(self, staff_a, org_b):
+        building = BuildingFactory(organization=org_b)
+
+        resp = client_for(staff_a).post(
+            self.admin_url,
+            {"building": str(building.id), "title": "t", "body": "b"},
+            format="json",
+        )
+
+        assert resp.status_code == 400
+        assert not Announcement.objects.exists()
+
+    def test_staff_cannot_move_announcement_to_another_org(
+        self, staff_a, announcement_a, org_b
+    ):
+        building = BuildingFactory(organization=org_b)
+
+        resp = client_for(staff_a).patch(
+            f"{self.admin_url}{announcement_a.id}/",
+            {"building": str(building.id)},
+            format="json",
+        )
+
+        assert resp.status_code == 400
