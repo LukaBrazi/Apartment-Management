@@ -175,25 +175,35 @@ class TestReportsAutoBan:
         assert reported_user.profile.reputation == 80, \
             "Reputation should decrease by 20 per report"
 
-    def test_multiple_reports_from_same_reporter_allowed(self, reported_user):
+    def test_same_reporter_counts_once(self, reported_user):
         """
-        Test that the same reporter can create multiple reports against a user.
-        (No duplicate constraint at API level)
+        Repeated reports are stored, but one person cannot ban another alone.
         """
         client = APIClient()
-        reporter = neighbour(username="multi_reporter")
-        client.force_authenticate(user=reporter)
+        client.force_authenticate(user=neighbour(username="multi_reporter"))
 
-        # Create multiple reports from same reporter
-        for i in range(3):
-            resp = self._create_report(
-                client, reported_user,
-                f"Report {i+1} from same reporter"
-            )
+        for i in range(6):
+            resp = self._create_report(client, reported_user, f"Report {i+1}")
             assert resp.status_code == 201
 
         reported_user.refresh_from_db()
-        assert reported_user.profile.report_count == 3
+        assert Report.objects.filter(reported_user=reported_user).count() == 6
+        assert reported_user.profile.report_count == 1
+        assert reported_user.is_active is True
+
+    @pytest.mark.parametrize("flag", ["is_staff", "is_superuser"])
+    def test_reports_never_lock_out_administrators(self, flag):
+        """Residents must not be able to vote their dispatcher out."""
+        admin = neighbour(username="admin_target", **{flag: True})
+
+        for i in range(5):
+            client = APIClient()
+            client.force_authenticate(user=neighbour(username=f"angry_{i}"))
+            assert self._create_report(client, admin).status_code == 201
+
+        admin.refresh_from_db()
+        assert admin.profile.report_count == 5
+        assert admin.is_active is True
 
     def test_unauthenticated_cannot_create_report(self, api_client, reported_user):
         """

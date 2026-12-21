@@ -30,6 +30,19 @@ def update_user_report_count_and_reputation(
         if instance.reported_user is None:
             return
 
+        # One person counts once: otherwise five reports from a single
+        # neighbour would switch the account off.
+        if (
+            instance.reported_by_id is not None
+            and Report.objects.filter(
+                reported_by_id=instance.reported_by_id,
+                reported_user_id=instance.reported_user_id,
+            )
+            .exclude(pk=instance.pk)
+            .exists()
+        ):
+            return
+
         # Create a transaction
         with transaction.atomic():
             # Get the reported user profile
@@ -49,7 +62,10 @@ def update_user_report_count_and_reputation(
                 )
 
             # If the report count is greater than or equal to 5
-            elif reported_user_profile.report_count >= 5:
+            # Administrators are never locked out by votes of residents
+            elif reported_user_profile.report_count >= 5 and not (
+                instance.reported_user.is_staff or instance.reported_user.is_superuser
+            ):
                 # If the reported user is active
                 instance.reported_user.is_active = False
 
