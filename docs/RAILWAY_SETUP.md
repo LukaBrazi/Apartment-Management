@@ -54,12 +54,18 @@ Healthcheck failed!
 ```
 DJANGO_SETTINGS_MODULE=config.settings.production
 DJANGO_SECRET_KEY=<згенеруй: python -c "import secrets; print(secrets.token_urlsafe(64))">
-DJANGO_ALLOWED_HOSTS=apartmentos.org,*.up.railway.app
+DJANGO_ALLOWED_HOSTS=apartmentos.org,api.apartmentos.org,.up.railway.app
 CORS_ALLOWED_ORIGINS=https://apartmentos.org,https://www.apartmentos.org
+CSRF_TRUSTED_ORIGINS=https://apartmentos.org,https://www.apartmentos.org,https://api.apartmentos.org
+R2_BUCKET_NAME=<bucket>
+R2_ENDPOINT_URL=https://<ACCOUNT_ID>.r2.cloudflarestorage.com
+R2_ACCESS_KEY_ID=<>
+R2_SECRET_ACCESS_KEY=<>
+R2_PUBLIC_URL=<https://pub-….r2.dev або власний домен>
 ENVIRONMENT=production
 DJANGO_ADMIN_URL=secret-admin-path/    # пройди генератор для шляху
 DEMO_PASSWORD=<згенеруй пароль>
-TELEGRAM_BOT_ENCRYPTION_KEYS=<Fernet key — generate with: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())">
+TELEGRAM_BOT_ENCRYPTION_KEY=<Fernet key — generate with: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())">
 # Email — Resend HTTP API (PR-12, рекомендовано).
 # Без RESEND_API_KEY production падає на SMTP fallback, який таймаутить
 # через Railway egress (smtp.resend.com:587 і :465 однаково висять).
@@ -225,7 +231,8 @@ python manage.py seed_demo --passwords-from-env
 
 **Причина 1 — DJANGO_ALLOWED_HOSTS не містить Railway internal hostname.**
 Симптом у logs: `DisallowedHost: Invalid HTTP_HOST header`.
-Fix: додай `*.up.railway.app` до `DJANGO_ALLOWED_HOSTS`.
+Fix: додай `.up.railway.app` до `DJANGO_ALLOWED_HOSTS` (саме з крапкою на початку:
+`*.up.railway.app` Django не розуміє). `healthcheck.railway.app` settings додають самі.
 
 **Причина 2 — SSL redirect зрізає probe.**
 Перевір `server/config/settings/production.py` — там має бути:

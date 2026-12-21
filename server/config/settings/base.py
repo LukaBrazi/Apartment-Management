@@ -359,14 +359,17 @@ REST_FRAMEWORK = {
     ),
     "DEFAULT_THROTTLE_RATES": {
         # Ceilings against abuse, not a budget for people: one dashboard
-        # visit is ~7 requests, and a whole building may share one IP.
-        "anon": "2000/day",
+        # visit is ~7 requests.  Behind the Next.js proxy Django may see one
+        # IP for everybody, so per-IP limits only stop floods; guessing and
+        # e-mail bombing are stopped by the ``*_account`` ones.
+        "anon": "300/minute",
         "user": "10000/day",
-        "login": "5/minute",
+        "login": "60/minute",
         # Per account, so changing the IP does not help to guess a password.
         "login_account": "20/hour",
-        "token_refresh": "60/minute",
-        "password_reset": "3/hour",
+        "token_refresh": "300/minute",
+        "password_reset": "60/hour",
+        "password_reset_account": "3/hour",
         # Per-endpoint write caps (PR-8) — sit on top of the global
         # ``user`` quota.  Stop a single compromised account from
         # spamming creates faster than a real user ever would.

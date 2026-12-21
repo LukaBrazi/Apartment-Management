@@ -17,7 +17,7 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
-from apps.common.throttles import LoginAccountThrottle
+from apps.common.throttles import LoginAccountThrottle, PasswordResetAccountThrottle
 from apps.users.serializers import RememberAwareTokenObtainPairSerializer
 
 # Get the logger
@@ -604,8 +604,8 @@ class ThrottledPasswordResetUserViewSet(UserViewSet):
     is registered by side-channel (timing / SMTP behaviour).
 
     ``settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]["password_reset"]``
-    is set to ``"3/hour"``; this subclass binds that scope via
-    ``ScopedRateThrottle`` for the two reset actions only. All other
+    is a per-IP ceiling and ``"password_reset_account"`` a per-address one;
+    this subclass binds both for the two reset actions only. All other
     Djoser actions inherit Djoser's defaults so we don't accidentally
     over-throttle account creation, /me lookups, etc. — those go through
     Djoser's stock view (or in our case, are not even exposed because
@@ -621,5 +621,5 @@ class ThrottledPasswordResetUserViewSet(UserViewSet):
     def get_throttles(self):
         if self.action in ("reset_password", "reset_password_confirm"):
             self.throttle_scope = "password_reset"
-            return [ScopedRateThrottle()]
+            return [ScopedRateThrottle(), PasswordResetAccountThrottle()]
         return super().get_throttles()

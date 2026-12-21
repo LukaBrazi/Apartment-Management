@@ -45,15 +45,13 @@ class WriteOnlyScopedThrottle(ScopedRateThrottle):
         return super().get_cache_key(request, view)
 
 
-class LoginAccountThrottle(SimpleRateThrottle):
-    """Limit login attempts per account, whatever address they come from.
+class AccountThrottle(SimpleRateThrottle):
+    """Limit requests per e-mail in the body, whatever address they come from.
 
-    Complements the per-IP ``login`` scope, which a client can dodge by
-    changing ``X-Forwarded-For``.  The e-mail is hashed so that addresses
-    do not end up in cache keys.
+    Per-IP scopes are not enough: a client can change ``X-Forwarded-For``,
+    and behind our own proxy everybody may share one address.  The e-mail is
+    hashed so that addresses do not end up in cache keys.
     """
-
-    scope = "login_account"
 
     def get_cache_key(self, request, view):
         data = request.data
@@ -62,3 +60,11 @@ class LoginAccountThrottle(SimpleRateThrottle):
             return None
         digest = hashlib.sha256(email.strip().lower().encode()).hexdigest()
         return self.cache_format % {"scope": self.scope, "ident": digest}
+
+
+class LoginAccountThrottle(AccountThrottle):
+    scope = "login_account"
+
+
+class PasswordResetAccountThrottle(AccountThrottle):
+    scope = "password_reset_account"

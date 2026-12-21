@@ -82,10 +82,50 @@ def test_refresh_does_not_share_the_anonymous_quota():
     assert CustomTokenRefreshAPIView.throttle_scope == "token_refresh"
 
 
+def per_minute(rate):
+    number, period = rate.split("/")
+    return int(number) / {"m": 1, "h": 60, "d": 1440}[period[0]]
+
+
 def test_production_rates_fit_daily_use():
     """The dashboard makes ~7 calls per visit; 500/day ran out by lunch."""
     rates = base.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]
 
     assert int(rates["user"].split("/")[0]) >= 5000
-    assert int(rates["anon"].split("/")[0]) >= 1000
-    assert {"login_account", "token_refresh"} <= set(rates)
+    assert {"login_account", "token_refresh", "password_reset_account"} <= set(rates)
+
+
+def test_ip_limits_survive_everyone_sharing_one_address():
+    """Behind the Next.js proxy Django may see one address for all users."""
+    rates = base.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]
+
+    assert per_minute(rates["anon"]) >= 300
+    assert per_minute(rates["login"]) >= 60
+    assert per_minute(rates["token_refresh"]) >= 300
+    assert per_minute(rates["password_reset"]) >= 0.5
+
+
+def test_password_reset_is_limited_per_account(monkeypatch):
+    monkeypatch.setattr(
+        SimpleRateThrottle,
+        "THROTTLE_RATES",
+        {**SimpleRateThrottle.THROTTLE_RATES, "password_reset_account": "2/hour"},
+    )
+    user, other = UserFactory(), UserFactory()
+
+    def ask(email, ip):
+        return (
+            APIClient()
+            .post(
+                "/api/v1/auth/users/reset_password/",
+                {"email": email},
+                format="json",
+                HTTP_X_FORWARDED_FOR=ip,
+            )
+            .status_code
+        )
+
+    codes = [ask(user.email, f"10.0.0.{i}") for i in range(3)]
+
+    assert codes[-1] == 429 and 429 not in codes[:2]
+    assert ask(other.email, "10.0.0.1") != 429

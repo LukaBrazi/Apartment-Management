@@ -5,7 +5,9 @@ from .base import env
 # ------------------------------------------------------------------------------
 DEBUG = False
 SECRET_KEY = env("DJANGO_SECRET_KEY")
-ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS")
+# Railway probes the healthcheck path with this ``Host``; without it the
+# probe gets 400 and the deploy never becomes healthy.
+ALLOWED_HOSTS = [*env.list("DJANGO_ALLOWED_HOSTS"), "healthcheck.railway.app"]
 
 # Environment tag — see base.py and apps/common/seed/reset_scope.py.
 # Production is the one tier where seed_demo --reset requires the explicit
