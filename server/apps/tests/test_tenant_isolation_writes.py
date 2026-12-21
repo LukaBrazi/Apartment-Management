@@ -150,3 +150,33 @@ class TestIssueReviews:
         resp = client_for(staff_a).get(f"{API}/issues/{issue_a.id}/reviews/")
 
         assert resp.status_code == 200
+
+
+# ── Issues: create for an explicit unit ──────────────────────────────────────
+
+
+class TestIssueCreateForUnit:
+    def _post(self, user, unit):
+        return client_for(user).post(
+            f"{API}/issues/create/unit/{unit.id}/",
+            {"title": "Протікає кран", "description": "Кухня"},
+            format="json",
+        )
+
+    def test_staff_cannot_create_issue_on_unit_of_another_org(self, staff_a, org_b):
+        resp = self._post(staff_a, make_unit(org_b))
+
+        assert resp.status_code == 403
+        assert not Issue.objects.exists()
+
+    def test_issue_belongs_to_org_of_the_unit(self, org_a, org_b):
+        """A dispatcher of two ЖК must not file B's issue under A."""
+        staff_ab = make_member(org_a, OrgRole.ADMIN, is_staff=True, occupation="owner")
+        OrganizationMembership.objects.create(
+            user=staff_ab, organization=org_b, role=OrgRole.ADMIN
+        )
+
+        for org in (org_a, org_b):
+            unit = make_unit(org)
+            assert self._post(staff_ab, unit).status_code == 201
+            assert Issue.objects.get(unit=unit).organization == org

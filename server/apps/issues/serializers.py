@@ -158,24 +158,21 @@ class IssueCreateSerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         if request and not validated_data.get("organization"):
             from apps.organizations.utils import get_user_primary_organization
-            org = get_user_primary_organization(request.user)
-            # PR-15 fallback: superusers and other edge-case reporters
-            # without a direct membership still produce issues that need
-            # an org pin (otherwise tenants don't see them in their list,
-            # see Bug 1 in PR-14).  Derive the org from the resolved
-            # ``unit`` chain when membership lookup returns None.
+
+            # The unit decides which organisation owns the issue: a user
+            # may belong to several, so "their first org" can be wrong.
+            # Units / entrances from legacy paths may lack the direct FK,
+            # hence the walk up to the building.
+            org = None
+            unit = validated_data.get("unit")
+            if unit is not None:
+                org = (
+                    unit.organization
+                    or unit.entrance.organization
+                    or unit.entrance.building.organization
+                )
             if not org:
-                unit = validated_data.get("unit")
-                if unit is not None:
-                    org = (
-                        getattr(unit, "organization", None)
-                        or getattr(getattr(unit, "entrance", None), "organization", None)
-                        or getattr(
-                            getattr(getattr(unit, "entrance", None), "building", None),
-                            "organization",
-                            None,
-                        )
-                    )
+                org = get_user_primary_organization(request.user)
             if org:  # only set if we resolved an org
                 validated_data["organization"] = org
         return super().create(validated_data)

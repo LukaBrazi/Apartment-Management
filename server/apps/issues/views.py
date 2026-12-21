@@ -269,7 +269,14 @@ class IssueCreateAPIView(generics.CreateAPIView):
                 unit = Unit.objects.get(id=unit_id)
             except Unit.DoesNotExist:
                 raise PermissionDenied("Unit not found.")
-            if not (user.is_staff or user.is_superuser):
+            if user.is_staff or user.is_superuser:
+                if not scope_to_user_orgs(
+                    Unit.objects.filter(pk=unit.pk),
+                    user,
+                    field="entrance__building__organization",
+                ).exists():
+                    raise PermissionDenied("Unit not found.")
+            else:
                 # Multi-unit owners can open issues for any Unit they
                 # hold a Residency on — authorization lives in the
                 # through-model after PR-11.
