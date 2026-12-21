@@ -1,8 +1,10 @@
 # Imports
+import logging.config
 import os
 
 import environ
 from celery import Celery
+from celery.signals import setup_logging
 
 
 # Initialize environment variables
@@ -23,3 +25,11 @@ app.config_from_object("django.conf:settings", namespace="CELERY")
 
 # This automatically discovers and loads tasks defined in the Django app modules
 app.autodiscover_tasks()
+
+
+@setup_logging.connect
+def use_django_logging(**kwargs):
+    """Keep Django's LOGGING; Celery's own setup swallowed every line."""
+    from django.conf import settings
+
+    logging.config.dictConfig(settings.LOGGING)
