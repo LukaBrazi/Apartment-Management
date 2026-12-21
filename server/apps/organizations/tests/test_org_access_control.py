@@ -151,3 +151,51 @@ class TestMembershipRoles:
         resp = self._patch(admin_user, resident_user, org_with_members, role="staff")
 
         assert resp.status_code == 404
+
+
+class TestAddMember:
+    def _add(self, actor, org, user, role=OrgRole.RESIDENT):
+        return client_for(actor).post(
+            f"{ORGS}{org.pk}/members/",
+            {"user_email": user.email, "role": role},
+            format="json",
+        )
+
+    @pytest.fixture
+    def newcomer(self, django_user_model):
+        return django_user_model.objects.create_user(
+            email="new@test.com", username="newcomer", password="testpass123",
+            first_name="New", last_name="Comer",
+        )
+
+    @pytest.fixture
+    def foreign_user(self, newcomer):
+        other = Organization.objects.create(name="Other", slug="other")
+        OrganizationMembership.objects.create(user=newcomer, organization=other)
+        return newcomer
+
+    def test_admin_can_add_user_without_org(self, org_with_members, admin_user, newcomer):
+        assert self._add(admin_user, org_with_members, newcomer).status_code == 201
+
+    def test_admin_cannot_add_member_of_another_org(
+        self, org_with_members, admin_user, foreign_user
+    ):
+        """Membership grants the org's staff write access to the global
+        profile, so a foreign ЖК must not be able to help itself."""
+        resp = self._add(admin_user, org_with_members, foreign_user)
+
+        assert resp.status_code == 400
+        assert not org_with_members.memberships.filter(user=foreign_user).exists()
+
+    def test_superuser_can_add_member_of_another_org(
+        self, org_with_members, superadmin, foreign_user
+    ):
+        assert self._add(superadmin, org_with_members, foreign_user).status_code == 201
+
+    @pytest.mark.parametrize("role", ["admin", "director", "super_admin"])
+    def test_admin_cannot_add_member_with_role_not_below_own(
+        self, org_with_members, admin_user, newcomer, role
+    ):
+        resp = self._add(admin_user, org_with_members, newcomer, role)
+
+        assert resp.status_code == 403

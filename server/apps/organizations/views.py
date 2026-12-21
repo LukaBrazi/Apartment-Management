@@ -240,6 +240,20 @@ class OrganizationViewSet(viewsets.ModelViewSet):
             role = serializer.validated_data["role"]
             staff_type = serializer.validated_data.get("staff_type", "")
 
+            if not request.user.is_superuser:
+                if not membership.can_manage_role(role):
+                    raise PermissionDenied(
+                        "You do not have permission to grant this role."
+                    )
+                # Staff can edit the profiles of their members, and a
+                # profile is shared by all organisations.  Only the
+                # platform may link a user who already lives elsewhere.
+                if user.organization_memberships.filter(is_active=True).exists():
+                    raise ValidationError(
+                        "Користувач уже належить до іншої організації. "
+                        "Зверніться до адміністратора платформи."
+                    )
+
             # Перевірити, чи користувач вже член
             existing = OrganizationMembership.objects.filter(
                 user=user, organization=org
