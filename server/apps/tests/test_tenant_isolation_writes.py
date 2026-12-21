@@ -16,7 +16,7 @@ from apps.issues.models import Issue
 from apps.news.models import News
 from apps.organizations.models import Organization, OrganizationMembership, OrgRole
 from apps.passes.models import VehiclePass
-from apps.posts.models import Announcement
+from apps.posts.models import Announcement, Post
 from apps.tests.factories import (
     AdminUserFactory,
     AnnouncementFactory,
@@ -385,3 +385,20 @@ class TestClosePass:
         resp = client_for(guard_a).post(f"{API}/passes/{vehicle_pass.id}/close/")
 
         assert resp.status_code == 200
+
+
+# ── Popular tags ─────────────────────────────────────────────────────────────
+
+
+def test_popular_tags_ignore_tagged_news(org_a, org_b):
+    """Tags are generic: a News and a Post may share the same ``object_id``."""
+    user = make_member(org_a)
+    post = Post.objects.create(author=user, title="p", body="b", organization=org_a)
+    post.tags.add("post-tag")
+    news = NewsFactory(pk=post.pk, organization=org_b)
+    news.tags.add("news-of-b")
+
+    resp = client_for(user).get(f"{API}/posts/popular-tags/")
+
+    tags = resp.json()["popular_tags"]["results"]
+    assert [(t["name"], t["post_count"]) for t in tags] == [("post-tag", 1)]

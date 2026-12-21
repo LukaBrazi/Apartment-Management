@@ -763,14 +763,14 @@ class PopularTagsListAPIView(generics.ListAPIView):
         scoped_posts = _scope_posts_to_user_orgs(
             Post.objects.all(), self.request.user,
         )
-        post_ids = list(scoped_posts.values_list("pk", flat=True))
-        if not post_ids:
-            return Tag.objects.none()
-        post_ct_filter = {
-            "taggit_taggeditem_items__object_id__in": post_ids,
-        }
         return (
-            Tag.objects.filter(**post_ct_filter)
+            Tag.objects.filter(
+                # The tag table is shared with News, so match the type too.
+                taggit_taggeditem_items__content_type=(
+                    ContentType.objects.get_for_model(Post)
+                ),
+                taggit_taggeditem_items__object_id__in=scoped_posts.values("pk"),
+            )
             .annotate(post_count=_Count("taggit_taggeditem_items"))
             .order_by("-post_count")[:5]
         )
