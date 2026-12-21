@@ -690,12 +690,12 @@ class IssueReviewAPIView(APIView):
         """Return all reviews for the issue (reporter + assignee may see them)."""
         issue = self._get_issue(id)
         user = request.user
-        is_participant = (
-            user == issue.reported_by
-            or user == issue.assigned_to
-            or user.is_staff
-        )
-        if not is_participant:
+        is_participant = user == issue.reported_by or user == issue.assigned_to
+        # Staff may read reviews, but only within their own organisations.
+        is_org_staff = user.is_staff and scope_to_user_orgs(
+            Issue.objects.filter(pk=issue.pk), user
+        ).exists()
+        if not (is_participant or is_org_staff):
             raise PermissionDenied("Доступ заборонено.")
 
         reviews = IssueReview.objects.filter(issue=issue).select_related(

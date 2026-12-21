@@ -135,3 +135,18 @@ class TestIssueAdminUpdate:
         assert resp.status_code == 200
         issue_a.refresh_from_db()
         assert issue_a.assigned_to == worker_a
+
+
+# ── Issues: reviews ──────────────────────────────────────────────────────────
+
+
+class TestIssueReviews:
+    def test_staff_cannot_read_reviews_of_another_org(self, staff_a, issue_b):
+        resp = client_for(staff_a).get(f"{API}/issues/{issue_b.id}/reviews/")
+
+        assert resp.status_code == 403
+
+    def test_staff_can_read_reviews_of_own_org(self, staff_a, issue_a):
+        resp = client_for(staff_a).get(f"{API}/issues/{issue_a.id}/reviews/")
+
+        assert resp.status_code == 200
