@@ -1,0 +1,119 @@
+"""Cross-org isolation for write endpoints and staff-only views.
+
+``test_cross_org_isolation.py`` covers the read endpoints.  This suite
+covers what the December 2026 review found open: staff of organisation A
+acting on rows that belong to organisation B.
+"""
+from __future__ import annotations
+
+from uuid import uuid4
+
+import pytest
+from rest_framework.test import APIClient
+
+from apps.issues.models import Issue
+from apps.organizations.models import Organization, OrganizationMembership, OrgRole
+from apps.tests.factories import (
+    BuildingFactory,
+    EntranceFactory,
+    IssueFactory,
+    UnitFactory,
+    UserFactory,
+)
+
+pytestmark = pytest.mark.django_db
+
+API = "/api/v1"
+
+
+# ── Helpers ──────────────────────────────────────────────────────────────────
+
+
+def make_org() -> Organization:
+    suffix = uuid4().hex[:8]
+    return Organization.objects.create(name=f"Org {suffix}", slug=f"org-{suffix}")
+
+
+def make_member(org, role=OrgRole.RESIDENT, *, is_staff=False, occupation="tenant"):
+    user = UserFactory(is_staff=is_staff)
+    user.profile.occupation = occupation
+    user.profile.save()
+    OrganizationMembership.objects.create(user=user, organization=org, role=role)
+    return user
+
+
+def make_unit(org):
+    building = BuildingFactory(organization=org)
+    return UnitFactory(entrance=EntranceFactory(building=building))
+
+
+def client_for(user) -> APIClient:
+    client = APIClient()
+    client.force_authenticate(user=user)
+    return client
+
+
+@pytest.fixture
+def org_a():
+    return make_org()
+
+
+@pytest.fixture
+def org_b():
+    return make_org()
+
+
+@pytest.fixture
+def staff_a(org_a):
+    return make_member(org_a, OrgRole.ADMIN, is_staff=True, occupation="owner")
+
+
+@pytest.fixture
+def guard_a(org_a):
+    return make_member(org_a, OrgRole.STAFF, occupation="guard")
+
+
+@pytest.fixture
+def tenant_b(org_b):
+    return make_member(org_b)
+
+
+@pytest.fixture
+def issue_a(org_a):
+    return IssueFactory(unit=make_unit(org_a), organization=org_a)
+
+
+@pytest.fixture
+def issue_b(org_b, tenant_b):
+    return IssueFactory(unit=make_unit(org_b), organization=org_b, reported_by=tenant_b)
+
+
+# ── Issues: admin update ─────────────────────────────────────────────────────
+
+
+class TestIssueAdminUpdate:
+    def _patch(self, user, issue, **body):
+        return client_for(user).patch(
+            f"{API}/issues/admin/update/{issue.id}/", body, format="json"
+        )
+
+    def test_staff_cannot_update_issue_of_another_org(self, staff_a, issue_b):
+        resp = self._patch(staff_a, issue_b, status="rejected")
+
+        assert resp.status_code == 404
+        issue_b.refresh_from_db()
+        assert issue_b.status == "reported"
+
+    def test_staff_can_update_issue_of_own_org(self, staff_a, issue_a):
+        resp = self._patch(staff_a, issue_a, status="accepted")
+
+        assert resp.status_code == 200
+        issue_a.refresh_from_db()
+        assert issue_a.status == "accepted"
+
+    def test_guard_has_no_write_access(self, guard_a, issue_a):
+        resp = self._patch(guard_a, issue_a, status="rejected")
+
+        assert resp.status_code == 403
+        issue_a.refresh_from_db()
+        assert issue_a.status == "reported"

@@ -10,6 +10,7 @@ from apps.issues.emails import send_issue_confirmation_email
 from apps.issues.filters import IssueFilter
 from apps.issues.models import Issue, IssueReview
 from apps.issues.serializers import IssueAdminUpdateSerializer, IssueCreateSerializer, IssueReviewSerializer, IssueSerializer, IssueStatusUpdateSerializer, ReviewableIssueSerializer
+from apps.organizations.utils import scope_to_user_orgs
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import Count
 from django.http import Http404
@@ -521,13 +522,17 @@ class IssueAdminUpdateAPIView(generics.UpdateAPIView):
     """
 
     # Attributes
-    queryset = _issue_base_qs()
     lookup_field = "id"
     serializer_class = IssueAdminUpdateSerializer
     renderer_classes = (GenericJSONRenderer,)
-    permission_classes = (IsStaffOrSuperUser,)
+    # Not ``IsStaffOrSuperUser``: that one also admits guards, who only
+    # get read access to issues.
+    permission_classes = (permissions.IsAdminUser,)
     object_label = "issue"
     http_method_names = ["patch"]
+
+    def get_queryset(self):
+        return scope_to_user_orgs(_issue_base_qs(), self.request.user)
 
 
 # IssueDeleteAPIView Class

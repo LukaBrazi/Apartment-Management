@@ -31,3 +31,14 @@ def get_user_organizations(user):
         memberships__user=user,
         memberships__is_active=True,
     ).distinct()
+
+
+def scope_to_user_orgs(qs, user, field="organization"):
+    """Narrow ``qs`` to rows owned by the caller's active organisations.
+
+    Superusers see everything.  Rows without an organisation are hidden
+    from everyone else: there is no safe tenant claim on them.
+    """
+    if user.is_superuser:
+        return qs
+    return qs.filter(**{f"{field}__in": get_user_organizations(user)})
