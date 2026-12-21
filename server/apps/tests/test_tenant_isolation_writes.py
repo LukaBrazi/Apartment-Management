@@ -9,11 +9,13 @@ from __future__ import annotations
 from uuid import uuid4
 
 import pytest
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.issues.models import Issue
 from apps.news.models import News
 from apps.organizations.models import Organization, OrganizationMembership, OrgRole
+from apps.passes.models import VehiclePass
 from apps.posts.models import Announcement
 from apps.tests.factories import (
     AdminUserFactory,
@@ -357,3 +359,29 @@ class TestAnnouncements:
         )
 
         assert resp.status_code == 400
+
+
+# ── Vehicle passes ───────────────────────────────────────────────────────────
+
+
+class TestClosePass:
+    def _pass(self, org, tenant):
+        return VehiclePass.objects.create(
+            tenant=tenant, organization=org, visit_date=timezone.localdate()
+        )
+
+    def test_guard_cannot_close_pass_of_another_org(self, guard_a, org_b, tenant_b):
+        vehicle_pass = self._pass(org_b, tenant_b)
+
+        resp = client_for(guard_a).post(f"{API}/passes/{vehicle_pass.id}/close/")
+
+        assert resp.status_code == 404
+        vehicle_pass.refresh_from_db()
+        assert vehicle_pass.status == VehiclePass.Status.PENDING
+
+    def test_guard_can_close_pass_of_own_org(self, guard_a, org_a):
+        vehicle_pass = self._pass(org_a, make_member(org_a))
+
+        resp = client_for(guard_a).post(f"{API}/passes/{vehicle_pass.id}/close/")
+
+        assert resp.status_code == 200

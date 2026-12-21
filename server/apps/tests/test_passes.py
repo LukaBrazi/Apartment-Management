@@ -260,9 +260,12 @@ class TestMyVehiclePasses:
 @pytest.mark.django_db
 class TestCloseVehiclePass:
     def test_guard_can_close_pass(self):
-        tenant, _ = _make_tenant_with_unit()
-        guard = _make_guard()
-        vp = VehiclePass.objects.create(tenant=tenant, visit_date=datetime.date.today())
+        org = _make_org()
+        tenant, _ = _make_tenant_with_unit(org=org)
+        guard = _make_guard(org=org)
+        vp = VehiclePass.objects.create(
+            tenant=tenant, visit_date=datetime.date.today(), organization=org
+        )
         resp = _api(guard).post(f"/api/v1/passes/{vp.id}/close/")
         assert resp.status_code == 200
         vp.refresh_from_db()
@@ -270,10 +273,12 @@ class TestCloseVehiclePass:
         assert vp.closed_by == guard
 
     def test_cannot_close_already_closed_pass(self):
-        tenant, _ = _make_tenant_with_unit()
-        guard = _make_guard()
+        org = _make_org()
+        tenant, _ = _make_tenant_with_unit(org=org)
+        guard = _make_guard(org=org)
         vp = VehiclePass.objects.create(
-            tenant=tenant, visit_date=datetime.date.today(), status="closed"
+            tenant=tenant, visit_date=datetime.date.today(), status="closed",
+            organization=org,
         )
         resp = _api(guard).post(f"/api/v1/passes/{vp.id}/close/")
         assert resp.status_code == 400

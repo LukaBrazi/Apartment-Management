@@ -5,6 +5,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.common.throttles import WriteOnlyScopedThrottle
+from apps.organizations.utils import scope_to_user_orgs
 from apps.passes.filters import VehiclePassFilter
 from apps.passes.models import VehiclePass
 from apps.passes.permissions import IsGuardOrAdmin, IsTenant
@@ -83,9 +84,9 @@ class CloseVehiclePassAPIView(APIView):
 
     def post(self, request, pass_id):
         try:
-            vehicle_pass = VehiclePass.objects.select_related("tenant").get(
-                id=pass_id
-            )
+            vehicle_pass = scope_to_user_orgs(
+                VehiclePass.objects.select_related("tenant"), request.user
+            ).get(id=pass_id)
         except VehiclePass.DoesNotExist:
             return Response(
                 {"error": "Pass not found."}, status=status.HTTP_404_NOT_FOUND
