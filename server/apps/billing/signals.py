@@ -49,7 +49,7 @@ def create_default_subscription(sender, instance, created, **kwargs):
     if starter is None:
         return
 
-    today = timezone.now().date()
+    today = timezone.localdate()
     OrganizationSubscription.objects.get_or_create(
         organization=instance,
         defaults={

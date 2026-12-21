@@ -41,6 +41,8 @@ DEFAULT_FROM_EMAIL = "test@alpaapartments.test"
 # No Celery, run tasks eagerly/synchronously
 CELERY_TASK_ALWAYS_EAGER = True
 CELERY_TASK_EAGER_PROPAGATES = True
+# The broker default, "memory://", is not a result backend.
+CELERY_RESULT_BACKEND = "cache+memory://"
 
 # Telegram — use a deterministic Fernet key so encrypt/decrypt round-trips
 # work in tests without env setup. Never use this key outside of tests —

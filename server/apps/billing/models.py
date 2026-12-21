@@ -180,7 +180,7 @@ class OrganizationSubscription(models.Model):
         """
         if self.trial_ends_at is None:
             return False
-        return timezone.now().date() <= self.trial_ends_at
+        return timezone.localdate() <= self.trial_ends_at
 
 
 # ── OrganizationAddOn ────────────────────────────────────────────────────────
@@ -400,7 +400,7 @@ class Invoice(models.Model):
         (we'd need 1M invoices/year before this becomes a hot path).
         """
         if not self.invoice_number:
-            year = (self.issued_at or timezone.now().date()).year
+            year = (self.issued_at or timezone.localdate()).year
             prefix = f"INV-{year}-"
             last = (
                 Invoice.objects.filter(invoice_number__startswith=prefix)

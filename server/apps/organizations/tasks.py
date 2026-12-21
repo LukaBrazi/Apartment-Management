@@ -184,7 +184,7 @@ def _gather_org_report_data(org_id) -> dict:
         if sub.trial_ends_at is not None:
             trial_days_remaining = max(
                 0,
-                (sub.trial_ends_at - dj_timezone.now().date()).days,
+                (sub.trial_ends_at - dj_timezone.localdate()).days,
             )
 
         org_addons = list(

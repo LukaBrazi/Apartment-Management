@@ -233,7 +233,7 @@ def persist_calculator_result(
 ) -> Invoice:
     """Persist a calculator-result dict to a draft Invoice + LineItems."""
     due_days = int(getattr(settings, "INVOICE_DUE_DAYS", 10) or 10)
-    today = timezone.now().date()
+    today = timezone.localdate()
     invoice = Invoice.objects.create(
         organization=organization,
         issued_at=today,

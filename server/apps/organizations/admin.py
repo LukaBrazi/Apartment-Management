@@ -181,7 +181,7 @@ class OrganizationAdmin(admin.ModelAdmin):
             )
             return
 
-        today = timezone.now().date()
+        today = timezone.localdate()
         period_start = today.replace(day=1)
         # Naive period_end — last day of current month-ish (today + 30 is
         # close enough for the draft; CEO edits dates manually if needed).
@@ -227,7 +227,7 @@ class OrganizationAdmin(admin.ModelAdmin):
             )
             return
 
-        today = timezone.now().date()
+        today = timezone.localdate()
         period_start = today.replace(day=1)
         period_end = period_start + timedelta(days=30)
 
@@ -331,7 +331,7 @@ class OrganizationAdmin(admin.ModelAdmin):
         if request.method == "POST":
             selected_codes = request.POST.getlist("addons")
             calc = calculate_onboarding_invoice(org, addon_codes=selected_codes)
-            today = timezone.now().date()
+            today = timezone.localdate()
             invoice = persist_calculator_result(
                 organization=org,
                 period_start=today,

@@ -195,7 +195,7 @@ class Issue(TimeStampedModel):
             )
         self.status = new_status
         if new_status == self.IssueStatus.DONE:
-            self.resolved_on = timezone.now().date()
+            self.resolved_on = timezone.localdate()
         self.save(update_fields=["status", "resolved_on"])
 
     # Save Method

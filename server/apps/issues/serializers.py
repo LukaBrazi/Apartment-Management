@@ -264,7 +264,7 @@ class IssueStatusUpdateSerializer(serializers.ModelSerializer):
         # If the status was resolved
         if status_was_resolved:
             # Update the resolved on date
-            instance.resolved_on = timezone.now().date()
+            instance.resolved_on = timezone.localdate()
 
             # Save the issue
             instance.save()
