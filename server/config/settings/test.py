@@ -1,6 +1,6 @@
 """Test settings — uses SQLite, no external services required."""
 from .base import *  # noqa: F403
-from .base import INSTALLED_APPS
+from .base import INSTALLED_APPS, env
 
 SECRET_KEY = "test-secret-key-not-for-production"
 DEBUG = True
@@ -24,6 +24,12 @@ DATABASES = {
         "ATOMIC_REQUESTS": True,
     }
 }
+# Production runs on PostgreSQL; CI repeats the suite there.
+if os.environ.get("TEST_DATABASE_URL"):
+    DATABASES["default"] = {
+        **env.db("TEST_DATABASE_URL"),
+        "ATOMIC_REQUESTS": True,
+    }
 
 # Disable password hashing for speed
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
