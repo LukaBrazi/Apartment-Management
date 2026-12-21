@@ -77,6 +77,8 @@ REST_FRAMEWORK = {
         "anon": "10000/day",
         "user": "10000/day",
         "login": "10000/day",
+        "login_account": "10000/day",
+        "token_refresh": "10000/day",
         "password_reset": "10000/day",
         "issue_create": "10000/hour",
         "pass_create": "10000/hour",

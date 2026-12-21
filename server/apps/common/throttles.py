@@ -26,7 +26,9 @@ write/read distinction is moot.
 """
 from __future__ import annotations
 
-from rest_framework.throttling import ScopedRateThrottle
+import hashlib
+
+from rest_framework.throttling import ScopedRateThrottle, SimpleRateThrottle
 
 
 class WriteOnlyScopedThrottle(ScopedRateThrottle):
@@ -41,3 +43,22 @@ class WriteOnlyScopedThrottle(ScopedRateThrottle):
         if request.method.lower() in ("get", "head", "options"):
             return None
         return super().get_cache_key(request, view)
+
+
+class LoginAccountThrottle(SimpleRateThrottle):
+    """Limit login attempts per account, whatever address they come from.
+
+    Complements the per-IP ``login`` scope, which a client can dodge by
+    changing ``X-Forwarded-For``.  The e-mail is hashed so that addresses
+    do not end up in cache keys.
+    """
+
+    scope = "login_account"
+
+    def get_cache_key(self, request, view):
+        data = request.data
+        email = data.get("email") if hasattr(data, "get") else None
+        if not isinstance(email, str) or not email.strip():
+            return None
+        digest = hashlib.sha256(email.strip().lower().encode()).hexdigest()
+        return self.cache_format % {"scope": self.scope, "ident": digest}

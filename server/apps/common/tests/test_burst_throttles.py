@@ -4,7 +4,7 @@ Background
 ----------
 PR-8 introduces four new ``ScopedRateThrottle`` scopes — ``issue_create``,
 ``pass_create``, ``post_create``, ``rating_create`` — that sit on top of
-the global ``user: 500/day`` ceiling.  They cap how fast a single
+the global ``user`` ceiling.  They cap how fast a single
 account can create the matching resource even if it has plenty of daily
 budget left, so a compromised cookie can't be used to spam-create
 issues / passes / posts / ratings.

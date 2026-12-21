@@ -358,9 +358,14 @@ REST_FRAMEWORK = {
         "rest_framework.throttling.ScopedRateThrottle",
     ),
     "DEFAULT_THROTTLE_RATES": {
-        "anon": "200/day",
-        "user": "500/day",
+        # Ceilings against abuse, not a budget for people: one dashboard
+        # visit is ~7 requests, and a whole building may share one IP.
+        "anon": "2000/day",
+        "user": "10000/day",
         "login": "5/minute",
+        # Per account, so changing the IP does not help to guess a password.
+        "login_account": "20/hour",
+        "token_refresh": "60/minute",
         "password_reset": "3/hour",
         # Per-endpoint write caps (PR-8) — sit on top of the global
         # ``user`` quota.  Stop a single compromised account from

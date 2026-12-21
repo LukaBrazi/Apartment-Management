@@ -17,6 +17,7 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
+from apps.common.throttles import LoginAccountThrottle
 from apps.users.serializers import RememberAwareTokenObtainPairSerializer
 
 # Get the logger
@@ -146,6 +147,9 @@ class CustomTokenObtainPairAPIView(TokenObtainPairView):
     serializer_class = RememberAwareTokenObtainPairSerializer
     throttle_scope = "login"
 
+    def get_throttles(self):
+        return [*super().get_throttles(), LoginAccountThrottle()]
+
     def post(self, request: Request, *args: Dict, **kwargs: Dict) -> Response:
         """Handle the POST request.
 
@@ -162,7 +166,10 @@ class CustomTokenObtainPairAPIView(TokenObtainPairView):
         # drive cookie Max-Age post-response. Missing / non-boolean values
         # default to False (safest: a typo must not silently extend the
         # session).
-        remember = bool(request.data.get("remember_me", False))
+        # A JSON body may also be a list; the serializer then answers 400.
+        remember = isinstance(request.data, dict) and bool(
+            request.data.get("remember_me", False)
+        )
 
         res = super().post(request, *args, **kwargs)
 
@@ -220,6 +227,11 @@ class CustomTokenRefreshAPIView(TokenRefreshView):
     Args:
         TokenRefreshView
     """
+
+    # Own quota: the shared anonymous one ran out for whole buildings behind
+    # a single IP, and a 429 here logs the user out.
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "token_refresh"
 
     def post(self, request: Request, *args: Dict, **kwargs: Dict) -> Response:
         """Handle the POST request.
