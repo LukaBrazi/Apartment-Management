@@ -55,6 +55,12 @@ class Announcement(TimeStampedModel):
         help_text=_("Send Telegram notification to matching subscribers when published"),
     )
 
+    def save(self, *args, **kwargs) -> None:
+        """Keep ``organization`` in step with the building, when there is one."""
+        if self.building_id:
+            self.organization = self.building.organization
+        super().save(*args, **kwargs)
+
     class Meta:
         verbose_name = _("Announcement")
         verbose_name_plural = _("Announcements")

@@ -1,16 +1,24 @@
 """Announcement API views."""
 from apps.apartments.models import Building
-from apps.organizations.utils import scope_to_user_orgs
+from apps.organizations.utils import get_user_organizations, scope_to_user_orgs
 from apps.posts.models import Announcement
+from django.db.models import Q
 from rest_framework import generics, permissions, serializers
 
 
 def _scope_announcements(user):
-    """Announcements in buildings of the caller's organisations."""
-    return scope_to_user_orgs(
-        Announcement.objects.select_related("building"),
-        user,
-        field="building__organization",
+    """Announcements of the caller's organisations.
+
+    The building decides when there is one; a notice for the whole ЖК has
+    no building and carries only ``organization``.
+    """
+    qs = Announcement.objects.select_related("building")
+    if user.is_superuser:
+        return qs
+    orgs = get_user_organizations(user)
+    return qs.filter(
+        Q(building__organization__in=orgs)
+        | Q(building__isnull=True, organization__in=orgs)
     )
 
 

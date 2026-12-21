@@ -360,6 +360,28 @@ class TestAnnouncements:
 
         assert resp.status_code == 400
 
+    def test_staff_sees_org_wide_announcement_of_own_org_only(
+        self, staff_a, org_a, org_b
+    ):
+        """``building`` is empty when the notice is for the whole ЖК."""
+        for org, title in ((org_a, "all of A"), (org_b, "all of B")):
+            Announcement.objects.create(organization=org, title=title, body="b")
+
+        resp = client_for(staff_a).get(self.admin_url)
+
+        assert [a["title"] for a in resp.data["results"]] == ["all of A"]
+
+    def test_announcement_takes_org_from_building(self, staff_a, org_a):
+        building = BuildingFactory(organization=org_a)
+
+        client_for(staff_a).post(
+            self.admin_url,
+            {"building": str(building.id), "title": "t", "body": "b"},
+            format="json",
+        )
+
+        assert Announcement.objects.get().organization == org_a
+
 
 # ── Vehicle passes ───────────────────────────────────────────────────────────
 
